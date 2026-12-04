@@ -1,4 +1,4 @@
-#if Tracking
+#if SwiftSyntax
     extension Observer.Subscription {
 
         public struct Token: ~Copyable, Sendable {

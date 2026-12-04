@@ -13,13 +13,10 @@ let package = Package(
         .visionOS(.v27),
     ],
     products: [
-        .library(name: "Observer", targets: ["Observer"]),
-
-        .library(name: "Observer Foundation Integration", targets: ["Observer Foundation Integration"]),
-        .library(name: "Observer Test Support", targets: ["Observer Test Support"]),
+        .library(name: "Observer", targets: ["Observer"])
     ],
     traits: [
-        .trait(name: "Tracking", description: "Observer.Tracking, withObservationTracking and the @Observable macro")
+        .trait(name: "SwiftSyntax", description: "Observer.Tracking, withObservationTracking and the @Observable macro")
     ],
     dependencies: [
         .package(url: "https://github.com/swiftlang/swift-syntax.git", "604.0.0"..<"605.0.0"),
@@ -40,7 +37,7 @@ let package = Package(
                 .product(name: "Tagged", package: "tagged"),
                 .product(name: "Ownership", package: "ownership"),
                 .product(name: "Lock", package: "lock"),
-                .target(name: "Observer Macros", condition: .when(traits: ["Tracking"])),
+                .target(name: "Observer Macros", condition: .when(traits: ["SwiftSyntax"])),
             ],
             path: "Sources/Observer"
         ),
@@ -53,28 +50,12 @@ let package = Package(
             ],
             path: "Sources/Observer Macros"
         ),
-
-        .target(
-            name: "Observer Foundation Integration",
-            dependencies: [
-                .target(name: "Observer")
-            ],
-            path: "Sources/Observer Foundation Integration"
-        ),
-        .target(
-            name: "Observer Test Support",
-            dependencies: [
-                .target(name: "Observer")
-            ],
-            path: "Tests/Support"
-        ),
         .testTarget(
             name: "Observer Tests",
             dependencies: [
                 .target(name: "Observer"),
                 .product(name: "Lock", package: "lock"),
                 .product(name: "Tagged", package: "tagged"),
-                .target(name: "Observer Test Support"),
             ],
             path: "Tests/Observer Tests"
         ),

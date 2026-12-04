@@ -1,4 +1,4 @@
-#if Tracking
+#if SwiftSyntax
     @attached(member, names: named(_$registrar))
     @attached(extension, conformances: Observable)
     @attached(memberAttribute)

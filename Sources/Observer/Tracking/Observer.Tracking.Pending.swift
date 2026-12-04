@@ -1,4 +1,4 @@
-#if Tracking
+#if SwiftSyntax
     internal import Synchronization
 
     extension Observer.Tracking {

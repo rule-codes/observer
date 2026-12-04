@@ -1,4 +1,4 @@
-#if Tracking
+#if SwiftSyntax
     import Testing
 
     @testable import Observer

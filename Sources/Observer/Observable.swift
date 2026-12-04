@@ -1,1 +1,1 @@
-public typealias Observable = Observer.`Protocol`
+public protocol Observable: ~Copyable, ~Escapable {}

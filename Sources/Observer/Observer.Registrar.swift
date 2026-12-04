@@ -51,6 +51,9 @@ extension Observer.Registrar {
         }
     }
 
+    // swift-linter:disable:next compound identifier
+    // REASON: the name of Swift's Observation, `ObservationRegistrar.withMutation(of:keyPath:_:)`, which this
+    // registrar, `Observable` and the `@Observable` macro mirror for subjects that Observation cannot hold.
     public func withMutation<R: ~Copyable, E: Swift::Error>(
         of propertyID: Observer.Property.ID,
         _ body: () throws(E) -> R

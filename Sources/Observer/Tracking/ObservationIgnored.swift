@@ -1,4 +1,4 @@
-#if Tracking
+#if SwiftSyntax
     @attached(peer)
     public macro ObservationIgnored() =
         #externalMacro(

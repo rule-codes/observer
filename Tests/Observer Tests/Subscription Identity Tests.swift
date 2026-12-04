@@ -10,7 +10,7 @@ extension `Subscription Identity Tests` {
     @Suite struct `Subscription identities are never reused` {
         @Test func `Retired identifiers never cancel later subscriptions`() {
             let registrar = Observer.Registrar()
-            let calls = `Registrar callbacks permit reentrancy`.State(0)
+            let calls = `Observer.Registrar Tests`.`Registrar callbacks permit reentrancy`.State(0)
             let retired = registrar.subscribe(to: [.init(0)])
             registrar.unsubscribe(retired)
             let active = registrar.subscribe(
@@ -32,7 +32,7 @@ extension `Subscription Identity Tests` {
         @Test func `Fresh registrars isolate identical property and subscription numbers`() {
             let first = Observer.Registrar()
             let second = Observer.Registrar()
-            let calls = `Registrar callbacks permit reentrancy`.State<[String]>([])
+            let calls = `Observer.Registrar Tests`.`Registrar callbacks permit reentrancy`.State<[String]>([])
             let firstID = first.subscribe(
                 to: [.init(0)],
                 didSet: { _ in
@@ -58,7 +58,7 @@ extension `Subscription Identity Tests` {
 
         @Test func `The final identifiers preserve existing registrations and property indexes`() {
             let registrar = Observer.Registrar()
-            let calls = `Registrar callbacks permit reentrancy`.State<[UInt32]>([])
+            let calls = `Observer.Registrar Tests`.`Registrar callbacks permit reentrancy`.State<[UInt32]>([])
             let first = registrar.subscribe(
                 to: [.init(0)],
                 didSet: { property in
