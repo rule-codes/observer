@@ -69,7 +69,7 @@ extension `Observer.Registrar Tests` {
                 let registrar = Observer.Registrar()
                 let ids = `Observer.Registrar Tests`.`Registrar callbacks permit reentrancy`.State<[Observer.Subscription.ID]>([])
                 let calls = `Observer.Registrar Tests`.`Registrar callbacks permit reentrancy`.State<[Int]>([])
-                (0..<2).forEach { index in
+                for index in (0..<2) {
                     let id = registrar.subscribe(
                         to: [.init(0)],
                         didSet: { _ in
