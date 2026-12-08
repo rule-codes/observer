@@ -7,4 +7,4 @@ homepage: "https://rule.codes"
 readme:
   family: E
 embedded-target: Observer
-layer: atoms
+class: atom
