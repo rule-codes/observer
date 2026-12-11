@@ -2,7 +2,7 @@
     import SwiftSyntax
     import SwiftSyntaxMacros
 
-    public struct Tracked {}
+    @frozen public struct Tracked {}
 
     extension VariableDeclSyntax {
 

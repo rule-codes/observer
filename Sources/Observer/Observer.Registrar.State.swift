@@ -2,7 +2,7 @@ import Tagged
 
 extension Observer.Registrar {
 
-    struct State: Sendable {
+    @usableFromInline struct State: Sendable {
 
         var lookups: [Observer.Property.ID: Set<Observer.Subscription.ID>] = [:]
 

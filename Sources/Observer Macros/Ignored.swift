@@ -2,7 +2,7 @@
     import SwiftSyntax
     import SwiftSyntaxMacros
 
-    public struct Ignored {}
+    @frozen public struct Ignored {}
 
     extension Ignored: PeerMacro {
         public static func expansion(

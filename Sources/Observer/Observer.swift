@@ -1,4 +1,4 @@
-public enum Observer {}
+@frozen public enum Observer {}
 
 extension Observer {
 

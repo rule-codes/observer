@@ -4,7 +4,7 @@
 
     extension Observer {
 
-        public enum Tracking {}
+        @frozen public enum Tracking {}
     }
 
     extension Observer.Tracking {

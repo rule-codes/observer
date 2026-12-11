@@ -1,7 +1,7 @@
 #if SwiftSyntax
     extension Observer.Subscription {
 
-        public struct Token: ~Copyable, Sendable {
+        @frozen public struct Token: ~Copyable, Sendable {
             @usableFromInline
             var _registrar: Observer.Registrar?
 

@@ -11,7 +11,6 @@
         ]
     }
 #else
-    /// Without the trait no macro is built; the plugin still needs an entry point to link.
     @main
     enum Plugin {}
 

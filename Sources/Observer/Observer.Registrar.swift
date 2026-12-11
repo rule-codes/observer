@@ -1,11 +1,11 @@
-import Lock
+public import Lock
 public import Tagged
 
 extension Observer {
 
-    public struct Registrar: Sendable {
-        let _extent: Lock
-        let _lifetime: Lifetime
+    @frozen public struct Registrar: Sendable {
+        @usableFromInline let _extent: Lock
+        @usableFromInline let _lifetime: Lifetime
 
         public init() {
             let extent = Lock(State())
@@ -16,7 +16,7 @@ extension Observer {
 }
 
 extension Observer.Registrar {
-    typealias Lock = Lock::Lock<State>
+    @usableFromInline typealias Lock = Lock::Lock<State>
 }
 
 extension Observer.Registrar {

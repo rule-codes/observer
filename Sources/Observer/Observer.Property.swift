@@ -2,7 +2,7 @@ public import Tagged
 
 extension Observer {
 
-    public enum Property {}
+    @frozen public enum Property {}
 }
 
 extension Observer.Property {

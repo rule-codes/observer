@@ -2,7 +2,7 @@ public import Tagged
 
 extension Observer {
 
-    public enum Subscription {}
+    @frozen public enum Subscription {}
 }
 
 extension Observer.Subscription {

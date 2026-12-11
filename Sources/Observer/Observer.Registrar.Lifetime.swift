@@ -3,7 +3,7 @@ import Tagged
 
 extension Observer.Registrar {
 
-    final class Lifetime: Sendable {
+    @usableFromInline final class Lifetime: Sendable {
         let extent: Lock
 
         init(_ extent: Lock) {

@@ -2,7 +2,7 @@
     import SwiftSyntax
     import SwiftSyntaxMacros
 
-    public struct Observable {}
+    @frozen public struct Observable {}
 
     extension VariableDeclSyntax {
 
