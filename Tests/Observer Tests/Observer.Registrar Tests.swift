@@ -294,3 +294,30 @@ extension `Observer.Registrar Tests`.`Registrars manage property subscriptions`.
         counter._$registrar.unsubscribe(id)
     }
 }
+
+extension `Observer.Registrar Tests`.`Registrars manage property subscriptions`.`Subscriptions can be added and removed` {
+    final class Sentinel: Sendable {}
+
+    @Test
+    func `A subscription stays until the last copy of its registrar goes away, and is then released without being called`() {
+        weak var released: Sentinel?
+        let calls = `Observer.Registrar Tests`.`Registrars manage property subscriptions`.Box(0)
+        do {
+            let sentinel = Sentinel()
+            released = sentinel
+            let first = Observer.Registrar()
+            do {
+                let copy = first
+                _ = copy.subscribe(
+                    to: [.init(0)],
+                    willSet: { _ in withExtendedLifetime(sentinel) { calls.mutate { $0 += 1 } } },
+                    didSet: { _ in withExtendedLifetime(sentinel) { calls.mutate { $0 += 1 } } }
+                )
+            }
+            first.withMutation(of: .init(0)) {}
+            #expect(calls.value == 2)
+        }
+        #expect(released == nil)
+        #expect(calls.value == 2)
+    }
+}
