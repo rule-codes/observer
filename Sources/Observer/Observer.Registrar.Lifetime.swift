@@ -4,14 +4,14 @@ import Tagged
 extension Observer.Registrar {
 
     @usableFromInline final class Lifetime: Sendable {
-        let extent: Lock
+        let extent: Extent
 
-        init(_ extent: Lock) {
+        init(_ extent: Extent) {
             self.extent = extent
         }
 
         deinit {
-            let removed = extent.withLock { state -> [Observer.Subscription.ID: Registration] in
+            let removed = extent.state.withLock { state -> [Observer.Subscription.ID: Registration] in
                 let observers = state.observers
                 state.observers = [:]
                 state.lookups = [:]

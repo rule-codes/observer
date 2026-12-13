@@ -1,14 +1,14 @@
-public import Lock
+import Lock
 public import Tagged
 
 extension Observer {
 
     @frozen public struct Registrar: Sendable {
-        @usableFromInline let _extent: Lock
+        @usableFromInline let _extent: Extent
         @usableFromInline let _lifetime: Lifetime
 
         public init() {
-            let extent = Lock(State())
+            let extent = Extent()
             self._extent = extent
             self._lifetime = Lifetime(extent)
         }
@@ -16,14 +16,10 @@ extension Observer {
 }
 
 extension Observer.Registrar {
-    @usableFromInline typealias Lock = Lock::Lock<State>
-}
-
-extension Observer.Registrar {
 
     public func willSet(_ propertyID: Observer.Property.ID) {
         let callbacks: [@Sendable (Observer.Property.ID) -> Void] =
-            _extent.withLock { state in
+            _extent.state.withLock { state in
                 guard let subscriptionIDs = state.lookups[propertyID] else {
                     return []
                 }
@@ -38,7 +34,7 @@ extension Observer.Registrar {
 
     public func didSet(_ propertyID: Observer.Property.ID) {
         let callbacks: [@Sendable (Observer.Property.ID) -> Void] =
-            _extent.withLock { state in
+            _extent.state.withLock { state in
                 guard let subscriptionIDs = state.lookups[propertyID] else {
                     return []
                 }

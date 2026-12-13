@@ -1,14 +1,29 @@
-import Lock
+public import Lock
 import Tagged
 
-extension Observer.Registrar.Lock {
+extension Observer.Registrar {
+
+    @usableFromInline final class Extent: Sendable {
+        // swift-linter:disable:next lock without reason
+        // REASON: willSet and didSet run in synchronous setters on any thread, so an actor cannot hold the
+        // subscriptions; the lock is held only to change or read them, never while a callback runs. It is `Lock`
+        // and not `Mutex` because Observer builds on Embedded.
+        @usableFromInline let state: Lock<State>
+
+        init() {
+            self.state = Lock(State())
+        }
+    }
+}
+
+extension Observer.Registrar.Extent {
 
     func subscribe(
         to properties: Set<Observer.Property.ID>,
         willSet: (@Sendable (Observer.Property.ID) -> Void)? = nil,
         didSet: (@Sendable (Observer.Property.ID) -> Void)? = nil
     ) -> Observer.Subscription.ID {
-        withLock { state in
+        self.state.withLock { state in
             guard let rawValue = state.nextSubscriptionID else {
                 preconditionFailure("Observer subscription identifiers exhausted")
             }
@@ -30,7 +45,7 @@ extension Observer.Registrar.Lock {
     }
 
     func unsubscribe(_ subscriptionID: Observer.Subscription.ID) {
-        let removed = withLock { state -> Observer.Registrar.Registration? in
+        let removed = self.state.withLock { state -> Observer.Registrar.Registration? in
             guard let observer = state.observers.removeValue(forKey: subscriptionID) else {
                 return nil
             }

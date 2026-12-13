@@ -5,7 +5,10 @@
 
         final class Pending: Sendable {
 
-            private let state: Mutex<[(Observer.Registrar.Lock, Observer.Subscription.ID)]>
+            // swift-linter:disable:next lock without reason
+            // REASON: the first didSet, on any thread and in synchronous code, reads the subscriptions to end
+            // them while tracking may still append; the lock is held only to append or read the array.
+            private let state: Mutex<[(Observer.Registrar.Extent, Observer.Subscription.ID)]>
 
             init() {
                 self.state = Mutex([])
@@ -15,11 +18,11 @@
 
     extension Observer.Tracking.Pending {
 
-        var subscriptions: [(Observer.Registrar.Lock, Observer.Subscription.ID)] {
+        var subscriptions: [(Observer.Registrar.Extent, Observer.Subscription.ID)] {
             state.withLock { $0 }
         }
 
-        func append(_ extent: Observer.Registrar.Lock, _ id: Observer.Subscription.ID) {
+        func append(_ extent: Observer.Registrar.Extent, _ id: Observer.Subscription.ID) {
             state.withLock { $0.append((extent, id)) }
         }
     }
