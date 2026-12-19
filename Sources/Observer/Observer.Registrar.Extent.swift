@@ -4,8 +4,7 @@ import Tagged
 extension Observer.Registrar {
 
     @usableFromInline final class Extent: Sendable {
-        // swift-linter:disable:next lock without reason
-        // REASON: willSet and didSet run in synchronous setters on any thread, so an actor cannot hold the
+        // SAFETY: willSet and didSet run in synchronous setters on any thread, so an actor cannot hold the
         // subscriptions; the lock is held only to change or read them, never while a callback runs. It is `Lock`
         // and not `Mutex` because Observer builds on Embedded.
         @usableFromInline let state: Lock<State>

@@ -63,7 +63,7 @@
                     withExtendedLifetime(sentinel) {}
                 }
             }
-            changing.withMutation(of: .init(0)) {}
+            changing.mutate(of: .init(0)) {}
             #expect(released == nil)
         }
     }

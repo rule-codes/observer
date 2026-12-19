@@ -5,8 +5,7 @@
 
         final class Pending: Sendable {
 
-            // swift-linter:disable:next lock without reason
-            // REASON: the first didSet, on any thread and in synchronous code, reads the subscriptions to end
+            // SAFETY: the first didSet, on any thread and in synchronous code, reads the subscriptions to end
             // them while tracking may still append; the lock is held only to append or read the array.
             private let state: Mutex<[(Observer.Registrar.Extent, Observer.Subscription.ID)]>
 

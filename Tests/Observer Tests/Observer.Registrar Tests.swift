@@ -179,7 +179,7 @@ extension `Observer.Registrar Tests`.`Registrars manage property subscriptions`.
             willSet: { _ in order.mutate { $0.append("will") } },
             didSet: { _ in order.mutate { $0.append("did") } }
         )
-        let result = registrar.withMutation(of: .init(0)) {
+        let result = registrar.mutate(of: .init(0)) {
             order.mutate { $0.append("body") }
             return 42
         }
@@ -200,7 +200,7 @@ extension `Observer.Registrar Tests`.`Registrars manage property subscriptions`.
         )
 
         do throws(Failure) {
-            try registrar.withMutation(of: .init(0)) { () throws(Failure) in
+            try registrar.mutate(of: .init(0)) { () throws(Failure) in
                 order.mutate { $0.append("body") }
                 throw .stopped
             }
@@ -314,7 +314,7 @@ extension `Observer.Registrar Tests`.`Registrars manage property subscriptions`.
                     didSet: { _ in withExtendedLifetime(sentinel) { calls.mutate { $0 += 1 } } }
                 )
             }
-            first.withMutation(of: .init(0)) {}
+            first.mutate(of: .init(0)) {}
             #expect(calls.value == 2)
         }
         #expect(released == nil)

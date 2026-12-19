@@ -151,7 +151,7 @@ extension `Observer.Registrar Tests` {
                 )
                 original.update { $0 = id }
 
-                registrar.withMutation(of: .init(0)) {
+                registrar.mutate(of: .init(0)) {
                     events.update { $0.append("body") }
                 }
 
@@ -178,7 +178,7 @@ extension `Observer.Registrar Tests` {
                     didSet: { _ in events.update { $0.append("did") } }
                 )
 
-                let result = registrar.withMutation(of: .init(0)) {
+                let result = registrar.mutate(of: .init(0)) {
                     let transient = registrar.subscribe(to: [.init(1)])
                     registrar.unsubscribe(transient)
                     events.update { $0.append("body") }
