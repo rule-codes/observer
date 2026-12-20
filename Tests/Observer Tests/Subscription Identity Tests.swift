@@ -87,7 +87,7 @@ extension `Subscription Identity Tests` {
             #expect(registrar._extent.state.withLock { $0.observers.isEmpty && $0.lookups.isEmpty })
         }
 
-        @Test func `Exhaustion fails instead of recycling a retired subscription identifier`() async {
+        @Test(.timeLimit(.minutes(1))) func `Exhaustion fails instead of recycling a retired subscription identifier`() async {
             await #expect(processExitsWith: .failure) {
                 let registrar = Observer.Registrar()
                 let first = registrar.subscribe(to: [.init(0)])

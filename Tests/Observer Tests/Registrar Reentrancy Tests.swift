@@ -40,7 +40,7 @@ extension `Observer.Registrar Tests` {
             )
         }
 
-        @Test func `Unsubscribing releases callback captures after unlocking`() async {
+        @Test(.timeLimit(.minutes(1))) func `Unsubscribing releases callback captures after unlocking`() async {
             await #expect(processExitsWith: .success) {
                 let watchdog = Task.detached {
                     try await Task.sleep(for: .seconds(5))
@@ -58,7 +58,7 @@ extension `Observer.Registrar Tests` {
             }
         }
 
-        @Test func `Unsubscribing during dispatch preserves the captured callback snapshot`() async {
+        @Test(.timeLimit(.minutes(1))) func `Unsubscribing during dispatch preserves the captured callback snapshot`() async {
             await #expect(processExitsWith: .success) {
                 let watchdog = Task.detached {
                     try await Task.sleep(for: .seconds(5))
@@ -87,7 +87,7 @@ extension `Observer.Registrar Tests` {
             }
         }
 
-        @Test func `Subscriptions added during dispatch begin with the next snapshot`() async {
+        @Test(.timeLimit(.minutes(1))) func `Subscriptions added during dispatch begin with the next snapshot`() async {
             await #expect(processExitsWith: .success) {
                 let watchdog = Task.detached {
                     try await Task.sleep(for: .seconds(5))
@@ -122,7 +122,7 @@ extension `Observer.Registrar Tests` {
             }
         }
 
-        @Test func `Notification phases capture subscriptions independently`() async {
+        @Test(.timeLimit(.minutes(1))) func `Notification phases capture subscriptions independently`() async {
             await #expect(processExitsWith: .success) {
                 let watchdog = Task.detached {
                     try await Task.sleep(for: .seconds(5))
@@ -162,7 +162,7 @@ extension `Observer.Registrar Tests` {
 
         struct Result: ~Copyable { let value: Int }
 
-        @Test func `Mutation bodies can reenter the registrar and return noncopyable results`() async {
+        @Test(.timeLimit(.minutes(1))) func `Mutation bodies can reenter the registrar and return noncopyable results`() async {
             await #expect(processExitsWith: .success) {
                 let watchdog = Task.detached {
                     try await Task.sleep(for: .seconds(5))
