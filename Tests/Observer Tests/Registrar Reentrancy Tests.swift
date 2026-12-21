@@ -5,33 +5,27 @@ import Testing
 
 extension `Observer.Registrar Tests` {
     @Suite struct `Registrar callbacks permit reentrancy` {
-        final class State<Value: Sendable>: Sendable {
-            let storage: Mutex<Value>
-
-            init(_ value: Value) { storage = Mutex(value) }
-        }
-
         final class Capture: Sendable {
             let registrar: Observer.Registrar
-            let releases: `Observer.Registrar Tests`.`Registrar callbacks permit reentrancy`.State<Int>
+            let onRelease: @Sendable () -> Void
 
-            init(_ registrar: Observer.Registrar, releases: `Observer.Registrar Tests`.`Registrar callbacks permit reentrancy`.State<Int>) {
+            init(_ registrar: Observer.Registrar, onRelease: @escaping @Sendable () -> Void) {
                 self.registrar = registrar
-                self.releases = releases
+                self.onRelease = onRelease
             }
 
             deinit {
                 let id = registrar.subscribe(to: [.init(1)])
                 registrar.unsubscribe(id)
-                releases.update { $0 += 1 }
+                onRelease()
             }
         }
 
         static func installCapture(
             on registrar: Observer.Registrar,
-            releases: `Observer.Registrar Tests`.`Registrar callbacks permit reentrancy`.State<Int>
+            onRelease: @escaping @Sendable () -> Void
         ) -> Observer.Subscription.ID {
-            let capture = `Observer.Registrar Tests`.`Registrar callbacks permit reentrancy`.Capture(registrar, releases: releases)
+            let capture = `Observer.Registrar Tests`.`Registrar callbacks permit reentrancy`.Capture(registrar, onRelease: onRelease)
             return registrar.subscribe(
                 to: [.init(0)],
                 didSet: { [capture] _ in
@@ -49,12 +43,12 @@ extension `Observer.Registrar Tests` {
                 defer { watchdog.cancel() }
 
                 let registrar = Observer.Registrar()
-                let releases = `Observer.Registrar Tests`.`Registrar callbacks permit reentrancy`.State(0)
-                let id = `Observer.Registrar Tests`.`Registrar callbacks permit reentrancy`.installCapture(on: registrar, releases: releases)
+                let releases = Atomic(0)
+                let id = `Observer.Registrar Tests`.`Registrar callbacks permit reentrancy`.installCapture(on: registrar) { releases.add(1, ordering: .relaxed) }
 
                 registrar.unsubscribe(id)
 
-                precondition(releases.value == 1)
+                precondition(releases.load(ordering: .relaxed) == 1)
             }
         }
 
@@ -67,23 +61,25 @@ extension `Observer.Registrar Tests` {
                 defer { watchdog.cancel() }
 
                 let registrar = Observer.Registrar()
-                let ids = `Observer.Registrar Tests`.`Registrar callbacks permit reentrancy`.State<[Observer.Subscription.ID]>([])
-                let calls = `Observer.Registrar Tests`.`Registrar callbacks permit reentrancy`.State<[Int]>([])
+                // SAFETY: a synchronous `@Sendable` callback writes it, so no actor can hold it, and no atomic holds this value.
+                let ids = Mutex<[Observer.Subscription.ID]>([])
+                // SAFETY: a synchronous `@Sendable` callback writes it, so no actor can hold it, and no atomic holds this value.
+                let calls = Mutex<[Int]>([])
                 for index in (0..<2) {
                     let id = registrar.subscribe(
                         to: [.init(0)],
                         didSet: { _ in
-                            for id in ids.value { registrar.unsubscribe(id) }
-                            calls.update { $0.append(index) }
+                            for id in ids.withLock({ $0 }) { registrar.unsubscribe(id) }
+                            calls.withLock { $0.append(index) }
                         }
                     )
-                    ids.update { $0.append(id) }
+                    ids.withLock { $0.append(id) }
                 }
 
                 registrar.didSet(.init(0))
-                precondition(calls.value.sorted() == [0, 1])
+                precondition(calls.withLock({ $0 }).sorted() == [0, 1])
                 registrar.didSet(.init(0))
-                precondition(calls.value.count == 2)
+                precondition(calls.withLock({ $0 }).count == 2)
             }
         }
 
@@ -96,29 +92,30 @@ extension `Observer.Registrar Tests` {
                 defer { watchdog.cancel() }
 
                 let registrar = Observer.Registrar()
-                let added = `Observer.Registrar Tests`.`Registrar callbacks permit reentrancy`.State<Observer.Subscription.ID?>(nil)
-                let calls = `Observer.Registrar Tests`.`Registrar callbacks permit reentrancy`.State(0)
+                // SAFETY: a synchronous `@Sendable` callback writes it, so no actor can hold it, and no atomic holds this value.
+                let added = Mutex<Observer.Subscription.ID?>(nil)
+                let calls = Atomic(0)
                 let first = registrar.subscribe(
                     to: [.init(0)],
                     didSet: { _ in
-                        if added.value == nil {
+                        if added.withLock({ $0 }) == nil {
                             let id = registrar.subscribe(
                                 to: [.init(0)],
                                 didSet: { _ in
-                                    calls.update { $0 += 1 }
+                                    calls.add(1, ordering: .relaxed)
                                 }
                             )
-                            added.update { $0 = id }
+                            added.withLock { $0 = id }
                         }
                     }
                 )
 
                 registrar.didSet(.init(0))
-                precondition(calls.value == 0)
+                precondition(calls.load(ordering: .relaxed) == 0)
                 registrar.didSet(.init(0))
-                precondition(calls.value == 1)
+                precondition(calls.load(ordering: .relaxed) == 1)
                 registrar.unsubscribe(first)
-                if let id = added.value { registrar.unsubscribe(id) }
+                if let id = added.withLock({ $0 }) { registrar.unsubscribe(id) }
             }
         }
 
@@ -131,32 +128,35 @@ extension `Observer.Registrar Tests` {
                 defer { watchdog.cancel() }
 
                 let registrar = Observer.Registrar()
-                let original = `Observer.Registrar Tests`.`Registrar callbacks permit reentrancy`.State<Observer.Subscription.ID?>(nil)
-                let replacement = `Observer.Registrar Tests`.`Registrar callbacks permit reentrancy`.State<Observer.Subscription.ID?>(nil)
-                let events = `Observer.Registrar Tests`.`Registrar callbacks permit reentrancy`.State<[String]>([])
+                // SAFETY: a synchronous `@Sendable` callback writes it, so no actor can hold it, and no atomic holds this value.
+                let original = Mutex<Observer.Subscription.ID?>(nil)
+                // SAFETY: a synchronous `@Sendable` callback writes it, so no actor can hold it, and no atomic holds this value.
+                let replacement = Mutex<Observer.Subscription.ID?>(nil)
+                // SAFETY: a synchronous `@Sendable` callback writes it, so no actor can hold it, and no atomic holds this value.
+                let events = Mutex<[String]>([])
                 let id = registrar.subscribe(
                     to: [.init(0)],
                     willSet: { _ in
-                        events.update { $0.append("will") }
-                        registrar.unsubscribe(original.value!)
+                        events.withLock { $0.append("will") }
+                        registrar.unsubscribe(original.withLock({ $0 })!)
                         let added = registrar.subscribe(
                             to: [.init(0)],
                             didSet: { _ in
-                                events.update { $0.append("replacement did") }
+                                events.withLock { $0.append("replacement did") }
                             }
                         )
-                        replacement.update { $0 = added }
+                        replacement.withLock { $0 = added }
                     },
-                    didSet: { _ in events.update { $0.append("original did") } }
+                    didSet: { _ in events.withLock { $0.append("original did") } }
                 )
-                original.update { $0 = id }
+                original.withLock { $0 = id }
 
                 registrar.mutate(of: .init(0)) {
-                    events.update { $0.append("body") }
+                    events.withLock { $0.append("body") }
                 }
 
-                precondition(events.value == ["will", "body", "replacement did"])
-                if let id = replacement.value { registrar.unsubscribe(id) }
+                precondition(events.withLock({ $0 }) == ["will", "body", "replacement did"])
+                if let id = replacement.withLock({ $0 }) { registrar.unsubscribe(id) }
             }
         }
 
@@ -171,33 +171,25 @@ extension `Observer.Registrar Tests` {
                 defer { watchdog.cancel() }
 
                 let registrar = Observer.Registrar()
-                let events = `Observer.Registrar Tests`.`Registrar callbacks permit reentrancy`.State<[String]>([])
+                // SAFETY: a synchronous `@Sendable` callback writes it, so no actor can hold it, and no atomic holds this value.
+                let events = Mutex<[String]>([])
                 let id = registrar.subscribe(
                     to: [.init(0)],
-                    willSet: { _ in events.update { $0.append("will") } },
-                    didSet: { _ in events.update { $0.append("did") } }
+                    willSet: { _ in events.withLock { $0.append("will") } },
+                    didSet: { _ in events.withLock { $0.append("did") } }
                 )
 
                 let result = registrar.mutate(of: .init(0)) {
                     let transient = registrar.subscribe(to: [.init(1)])
                     registrar.unsubscribe(transient)
-                    events.update { $0.append("body") }
+                    events.withLock { $0.append("body") }
                     return `Observer.Registrar Tests`.`Registrar callbacks permit reentrancy`.Result(value: 42)
                 }
 
                 precondition(result.value == 42)
-                precondition(events.value == ["will", "body", "did"])
+                precondition(events.withLock({ $0 }) == ["will", "body", "did"])
                 registrar.unsubscribe(id)
             }
         }
-    }
-}
-
-extension `Observer.Registrar Tests`.`Registrar callbacks permit reentrancy`.State {
-
-    var value: Value { storage.withLock { $0 } }
-
-    func update(_ body: (inout Value) -> Void) {
-        storage.withLock { body(&$0) }
     }
 }

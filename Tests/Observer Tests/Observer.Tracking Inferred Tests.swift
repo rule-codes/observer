@@ -1,4 +1,5 @@
 #if SwiftSyntax
+    import Synchronization
     import Testing
 
     @testable import Observer
@@ -19,12 +20,12 @@
         @Test
         func `a change to an inferred property reaches the tracker`() {
             let subject = Inferred()
-            let changed = `Observer.Tracking Tests`.Box(false)
-            _ = Observer.Tracking.run({ subject.count }, onChange: { changed.withLock { $0 = true } })
+            let changed = Atomic(false)
+            _ = Observer.Tracking.run({ subject.count }, onChange: { changed.store(true, ordering: .relaxed) })
             subject.name = "Grace"
-            #expect(changed.withLock { $0 } == false)
+            #expect(changed.load(ordering: .relaxed) == false)
             subject.count = 1
-            #expect(changed.withLock { $0 })
+            #expect(changed.load(ordering: .relaxed) == true)
             #expect(subject.count == 1)
             #expect(subject.name == "Grace")
         }

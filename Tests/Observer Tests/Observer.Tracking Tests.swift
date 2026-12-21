@@ -18,20 +18,6 @@
         }
     }
 
-    extension `Observer.Tracking Tests` {
-        final class Box<Value: Sendable>: Sendable {
-            private let state: Mutex<Value>
-
-            init(_ value: Value) {
-                self.state = Mutex(value)
-            }
-
-            func withLock<Result>(_ body: (inout Value) -> Result) -> Result {
-                state.withLock { body(&$0) }
-            }
-        }
-    }
-
     extension `Observer.Tracking Tests`.Test {
         @Suite struct `Context Capture` {}
 
@@ -61,68 +47,68 @@
         @Test
         func `onChange fires when a tracked property mutates`() {
             var counter = Counter()
-            let fired = `Observer.Tracking Tests`.Box(false)
+            let fired = Atomic(false)
 
             let value = Observer.Tracking.run {
                 counter.x
             } onChange: {
-                fired.withLock { $0 = true }
+                fired.store(true, ordering: .relaxed)
             }
             #expect(value == 0)
-            #expect(fired.withLock { $0 } == false)
+            #expect(fired.load(ordering: .relaxed) == false)
 
             counter.x = 1
-            #expect(fired.withLock { $0 } == true)
+            #expect(fired.load(ordering: .relaxed) == true)
         }
 
         @Test
         func `onChange does NOT fire for untracked property mutation`() {
             var counter = Counter()
-            let fired = `Observer.Tracking Tests`.Box(false)
+            let fired = Atomic(false)
 
             _ = Observer.Tracking.run {
                 counter.x
             } onChange: {
-                fired.withLock { $0 = true }
+                fired.store(true, ordering: .relaxed)
             }
 
             counter.y = 1
-            #expect(fired.withLock { $0 } == false)
+            #expect(fired.load(ordering: .relaxed) == false)
         }
 
         @Test
         func `onChange fires once even with multiple tracked mutations`() {
             var counter = Counter()
-            let fireCount = `Observer.Tracking Tests`.Box(0)
+            let fireCount = Atomic(0)
 
             Observer.Tracking.run {
                 _ = counter.x
                 _ = counter.y
             } onChange: {
-                fireCount.withLock { $0 += 1 }
+                fireCount.add(1, ordering: .relaxed)
             }
 
             counter.x = 1
             counter.y = 2
             counter.x = 3
-            #expect(fireCount.withLock { $0 } == 1)
+            #expect(fireCount.load(ordering: .relaxed) == 1)
         }
 
         @Test
         func `repeated reads of same property dedupe to one subscription`() {
             var counter = Counter()
-            let fireCount = `Observer.Tracking Tests`.Box(0)
+            let fireCount = Atomic(0)
 
             Observer.Tracking.run {
                 _ = counter.x
                 _ = counter.x
                 _ = counter.x
             } onChange: {
-                fireCount.withLock { $0 += 1 }
+                fireCount.add(1, ordering: .relaxed)
             }
 
             counter.x = 99
-            #expect(fireCount.withLock { $0 } == 1)
+            #expect(fireCount.load(ordering: .relaxed) == 1)
         }
 
         @Test
@@ -141,40 +127,40 @@
         @Test
         func `nested Observer.Tracking.run — inner and enclosing both record`() {
             var counter = Counter()
-            let outerFired = `Observer.Tracking Tests`.Box(false)
-            let innerFired = `Observer.Tracking Tests`.Box(false)
+            let outerFired = Atomic(false)
+            let innerFired = Atomic(false)
 
             _ = Observer.Tracking.run {
 
                 return Observer.Tracking.run {
                     counter.x
                 } onChange: {
-                    innerFired.withLock { $0 = true }
+                    innerFired.store(true, ordering: .relaxed)
                 }
             } onChange: {
-                outerFired.withLock { $0 = true }
+                outerFired.store(true, ordering: .relaxed)
             }
 
             counter.x = 1
-            #expect(innerFired.withLock { $0 } == true)
-            #expect(outerFired.withLock { $0 } == true)
+            #expect(innerFired.load(ordering: .relaxed) == true)
+            #expect(outerFired.load(ordering: .relaxed) == true)
         }
 
         @Test
         func `multiple registrars in one body`() {
             let a = Counter()
             var b = Counter()
-            let fired = `Observer.Tracking Tests`.Box(false)
+            let fired = Atomic(false)
 
             Observer.Tracking.run {
                 _ = a.x
                 _ = b.y
             } onChange: {
-                fired.withLock { $0 = true }
+                fired.store(true, ordering: .relaxed)
             }
 
             b.y = 1
-            #expect(fired.withLock { $0 } == true)
+            #expect(fired.load(ordering: .relaxed) == true)
         }
     }
 
@@ -183,37 +169,37 @@
         @Test
         func `Token unsubscribes on deinit`() {
             let registrar = Observer.Registrar()
-            let fireCount = `Observer.Tracking Tests`.Box(0)
+            let fireCount = Atomic(0)
 
             do {
                 let id = registrar.subscribe(
                     to: [.init(0)],
-                    didSet: { _ in fireCount.withLock { $0 += 1 } }
+                    didSet: { _ in fireCount.add(1, ordering: .relaxed) }
                 )
                 _ = Observer.Subscription.Token(registrar, id)
             }
 
             registrar.didSet(.init(0))
-            #expect(fireCount.withLock { $0 } == 0)
+            #expect(fireCount.load(ordering: .relaxed) == 0)
         }
 
         @Test
         func `Token detach disarms the deinit`() {
             let registrar = Observer.Registrar()
-            let fireCount = `Observer.Tracking Tests`.Box(0)
+            let fireCount = Atomic(0)
 
             let detached: (Observer.Registrar, Observer.Subscription.ID)?
             do {
                 let id = registrar.subscribe(
                     to: [.init(0)],
-                    didSet: { _ in fireCount.withLock { $0 += 1 } }
+                    didSet: { _ in fireCount.add(1, ordering: .relaxed) }
                 )
                 var token = Observer.Subscription.Token(registrar, id)
                 detached = token.detach()
             }
 
             registrar.didSet(.init(0))
-            #expect(fireCount.withLock { $0 } == 1)
+            #expect(fireCount.load(ordering: .relaxed) == 1)
 
             if let (r, id) = detached { r.unsubscribe(id) }
         }

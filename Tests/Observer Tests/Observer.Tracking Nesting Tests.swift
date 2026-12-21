@@ -1,4 +1,5 @@
 #if SwiftSyntax
+    import Synchronization
     import Testing
 
     @testable import Observer
@@ -15,40 +16,40 @@
         @Test
         func `an enclosing tracking is told of a change to what a nested tracking read`() {
             var counter = Counter()
-            let outer = `Observer.Tracking Tests`.Box(0)
-            let inner = `Observer.Tracking Tests`.Box(0)
+            let outer = Atomic(0)
+            let inner = Atomic(0)
             Observer.Tracking.run {
                 Observer.Tracking.run {
                     _ = counter.x
                 } onChange: {
-                    inner.withLock { $0 += 1 }
+                    inner.add(1, ordering: .relaxed)
                 }
             } onChange: {
-                outer.withLock { $0 += 1 }
+                outer.add(1, ordering: .relaxed)
             }
             counter.x = 1
-            #expect(inner.withLock { $0 } == 1)
-            #expect(outer.withLock { $0 } == 1)
+            #expect(inner.load(ordering: .relaxed) == 1)
+            #expect(outer.load(ordering: .relaxed) == 1)
         }
 
         @Test
         func `a nested tracking is not told of what only the enclosing tracking read`() {
             var counter = Counter()
-            let outer = `Observer.Tracking Tests`.Box(0)
-            let inner = `Observer.Tracking Tests`.Box(0)
+            let outer = Atomic(0)
+            let inner = Atomic(0)
             Observer.Tracking.run {
                 _ = counter.y
                 Observer.Tracking.run {
                     _ = counter.x
                 } onChange: {
-                    inner.withLock { $0 += 1 }
+                    inner.add(1, ordering: .relaxed)
                 }
             } onChange: {
-                outer.withLock { $0 += 1 }
+                outer.add(1, ordering: .relaxed)
             }
             counter.y = 1
-            #expect(inner.withLock { $0 } == 0)
-            #expect(outer.withLock { $0 } == 1)
+            #expect(inner.load(ordering: .relaxed) == 0)
+            #expect(outer.load(ordering: .relaxed) == 1)
         }
     }
 #endif

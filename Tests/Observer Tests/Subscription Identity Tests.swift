@@ -10,13 +10,13 @@ extension `Subscription Identity Tests` {
     @Suite struct `Subscription identities are never reused` {
         @Test func `Retired identifiers never cancel later subscriptions`() {
             let registrar = Observer.Registrar()
-            let calls = `Observer.Registrar Tests`.`Registrar callbacks permit reentrancy`.State(0)
+            let calls = Atomic(0)
             let retired = registrar.subscribe(to: [.init(0)])
             registrar.unsubscribe(retired)
             let active = registrar.subscribe(
                 to: [.init(0)],
                 didSet: { _ in
-                    calls.update { $0 += 1 }
+                    calls.add(1, ordering: .relaxed)
                 }
             )
 
@@ -24,7 +24,7 @@ extension `Subscription Identity Tests` {
             registrar.unsubscribe(retired)
             registrar.unsubscribe(.init(UInt64.max))
             registrar.didSet(.init(0))
-            #expect(calls.value == 1)
+            #expect(calls.load(ordering: .relaxed) == 1)
             registrar.unsubscribe(active)
             #expect(registrar._extent.state.withLock { $0.observers.isEmpty && $0.lookups.isEmpty })
         }
@@ -32,37 +32,39 @@ extension `Subscription Identity Tests` {
         @Test func `Fresh registrars isolate identical property and subscription numbers`() {
             let first = Observer.Registrar()
             let second = Observer.Registrar()
-            let calls = `Observer.Registrar Tests`.`Registrar callbacks permit reentrancy`.State<[String]>([])
+            // SAFETY: a synchronous `@Sendable` callback writes it, so no actor can hold it, and no atomic holds this value.
+            let calls = Mutex<[String]>([])
             let firstID = first.subscribe(
                 to: [.init(0)],
                 didSet: { _ in
-                    calls.update { $0.append("first") }
+                    calls.withLock { $0.append("first") }
                 }
             )
             let secondID = second.subscribe(
                 to: [.init(0)],
                 didSet: { _ in
-                    calls.update { $0.append("second") }
+                    calls.withLock { $0.append("second") }
                 }
             )
 
             #expect(first.id != second.id)
             #expect(firstID == secondID)
             first.didSet(.init(0))
-            #expect(calls.value == ["first"])
+            #expect(calls.withLock({ $0 }) == ["first"])
             first.unsubscribe(firstID)
             second.didSet(.init(0))
-            #expect(calls.value == ["first", "second"])
+            #expect(calls.withLock({ $0 }) == ["first", "second"])
             second.unsubscribe(secondID)
         }
 
         @Test func `The final identifiers preserve existing registrations and property indexes`() {
             let registrar = Observer.Registrar()
-            let calls = `Observer.Registrar Tests`.`Registrar callbacks permit reentrancy`.State<[UInt32]>([])
+            // SAFETY: a synchronous `@Sendable` callback writes it, so no actor can hold it, and no atomic holds this value.
+            let calls = Mutex<[UInt32]>([])
             let first = registrar.subscribe(
                 to: [.init(0)],
                 didSet: { property in
-                    calls.update { $0.append(property.underlying) }
+                    calls.withLock { $0.append(property.underlying) }
                 }
             )
             registrar._extent.state.withLock { $0.nextSubscriptionID = UInt64.max - 1 }
@@ -71,7 +73,7 @@ extension `Subscription Identity Tests` {
             let last = registrar.subscribe(
                 to: [.init(2)],
                 didSet: { property in
-                    calls.update { $0.append(property.underlying) }
+                    calls.withLock { $0.append(property.underlying) }
                 }
             )
 
@@ -80,7 +82,7 @@ extension `Subscription Identity Tests` {
             #expect(last.underlying == UInt64.max)
             registrar.didSet(.init(0))
             registrar.didSet(.init(2))
-            #expect(calls.value == [0, 2])
+            #expect(calls.withLock({ $0 }) == [0, 2])
             registrar.unsubscribe(first)
             registrar.unsubscribe(penultimate)
             registrar.unsubscribe(last)

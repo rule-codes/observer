@@ -8,13 +8,7 @@ enum `Observer.Registrar Tests` {}
 
 extension `Observer.Registrar Tests` {
     @Suite
-    struct `Registrars manage property subscriptions` {
-        final class Box<T: Sendable>: Sendable {
-            private let _storage: Mutex<T>
-
-            init(_ initial: T) { self._storage = Mutex(initial) }
-        }
-    }
+    struct `Registrars manage property subscriptions` {}
 }
 
 extension `Observer.Registrar Tests`.`Registrars manage property subscriptions` {
@@ -29,17 +23,6 @@ extension `Observer.Registrar Tests`.`Registrars manage property subscriptions` 
     @Suite struct `Copies share registrar identity` {}
 
     @Suite struct `Noncopyable subjects publish mutations` {}
-}
-
-extension `Observer.Registrar Tests`.`Registrars manage property subscriptions`.Box {
-
-    var value: T {
-        _storage.withLock { $0 }
-    }
-
-    func mutate(_ body: (inout T) -> Void) {
-        _storage.withLock { body(&$0) }
-    }
 }
 
 extension `Observer.Registrar Tests`.`Registrars manage property subscriptions`.`Subscriptions can be added and removed` {
@@ -58,33 +41,34 @@ extension `Observer.Registrar Tests`.`Registrars manage property subscriptions`.
     @Test
     func `One subscription can observe multiple properties`() {
         let registrar = Observer.Registrar()
-        let firedFor = `Observer.Registrar Tests`.`Registrars manage property subscriptions`.Box<Set<UInt32>>([])
+        // SAFETY: a synchronous `@Sendable` callback writes it, so no actor can hold it, and no atomic holds this value.
+        let firedFor = Mutex<Set<UInt32>>([])
         let id = registrar.subscribe(
             to: [.init(0), .init(1), .init(2)],
             willSet: { propertyID in
-                firedFor.mutate { $0.insert(propertyID.underlying) }
+                firedFor.withLock { _ = $0.insert(propertyID.underlying) }
             }
         )
         registrar.willSet(.init(0))
         registrar.willSet(.init(1))
         registrar.willSet(.init(2))
-        #expect(firedFor.value == [0, 1, 2])
+        #expect(firedFor.withLock({ $0 }) == [0, 1, 2])
         registrar.unsubscribe(id)
     }
 
     @Test
     func `Unsubscribing removes the registration`() {
         let registrar = Observer.Registrar()
-        let fireCount = `Observer.Registrar Tests`.`Registrars manage property subscriptions`.Box(0)
+        let fireCount = Atomic(0)
         let id = registrar.subscribe(
             to: [.init(0)],
-            didSet: { _ in fireCount.mutate { $0 += 1 } }
+            didSet: { _ in fireCount.add(1, ordering: .relaxed) }
         )
         registrar.didSet(.init(0))
-        #expect(fireCount.value == 1)
+        #expect(fireCount.load(ordering: .relaxed) == 1)
         registrar.unsubscribe(id)
         registrar.didSet(.init(0))
-        #expect(fireCount.value == 1)
+        #expect(fireCount.load(ordering: .relaxed) == 1)
     }
 }
 
@@ -93,41 +77,42 @@ extension `Observer.Registrar Tests`.`Registrars manage property subscriptions`.
     @Test
     func `Matching properties receive notifications before mutation`() {
         let registrar = Observer.Registrar()
-        let fired = `Observer.Registrar Tests`.`Registrars manage property subscriptions`.Box(false)
+        let fired = Atomic(false)
         let id = registrar.subscribe(
             to: [.init(0)],
-            willSet: { _ in fired.mutate { $0 = true } }
+            willSet: { _ in fired.store(true, ordering: .relaxed) }
         )
         registrar.willSet(.init(0))
-        #expect(fired.value == true)
+        #expect(fired.load(ordering: .relaxed) == true)
         registrar.unsubscribe(id)
     }
 
     @Test
     func `Unrelated properties do not receive notifications`() {
         let registrar = Observer.Registrar()
-        let fired = `Observer.Registrar Tests`.`Registrars manage property subscriptions`.Box(false)
+        let fired = Atomic(false)
         let id = registrar.subscribe(
             to: [.init(0)],
-            willSet: { _ in fired.mutate { $0 = true } }
+            willSet: { _ in fired.store(true, ordering: .relaxed) }
         )
         registrar.willSet(.init(1))
-        #expect(fired.value == false)
+        #expect(fired.load(ordering: .relaxed) == false)
         registrar.unsubscribe(id)
     }
 
     @Test
     func `Mutation notifications preserve their phase order`() {
         let registrar = Observer.Registrar()
-        let order = `Observer.Registrar Tests`.`Registrars manage property subscriptions`.Box<[String]>([])
+        // SAFETY: a synchronous `@Sendable` callback writes it, so no actor can hold it, and no atomic holds this value.
+        let order = Mutex<[String]>([])
         let id = registrar.subscribe(
             to: [.init(0)],
-            willSet: { _ in order.mutate { $0.append("will") } },
-            didSet: { _ in order.mutate { $0.append("did") } }
+            willSet: { _ in order.withLock { $0.append("will") } },
+            didSet: { _ in order.withLock { $0.append("did") } }
         )
         registrar.willSet(.init(0))
         registrar.didSet(.init(0))
-        #expect(order.value == ["will", "did"])
+        #expect(order.withLock({ $0 }) == ["will", "did"])
         registrar.unsubscribe(id)
     }
 }
@@ -137,32 +122,33 @@ extension `Observer.Registrar Tests`.`Registrars manage property subscriptions`.
     @Test
     func `Matching properties receive notifications after mutation`() {
         let registrar = Observer.Registrar()
-        let captured = `Observer.Registrar Tests`.`Registrars manage property subscriptions`.Box<UInt32?>(nil)
+        // SAFETY: a synchronous `@Sendable` callback writes it, so no actor can hold it, and no atomic holds this value.
+        let captured = Mutex<UInt32?>(nil)
         let id = registrar.subscribe(
             to: [.init(42)],
-            didSet: { propertyID in captured.mutate { $0 = propertyID.underlying } }
+            didSet: { propertyID in captured.withLock { $0 = propertyID.underlying } }
         )
         registrar.didSet(.init(42))
-        #expect(captured.value == 42)
+        #expect(captured.withLock({ $0 }) == 42)
         registrar.unsubscribe(id)
     }
 
     @Test
     func `Every matching subscriber receives the notification`() {
         let registrar = Observer.Registrar()
-        let aFired = `Observer.Registrar Tests`.`Registrars manage property subscriptions`.Box(false)
-        let bFired = `Observer.Registrar Tests`.`Registrars manage property subscriptions`.Box(false)
+        let aFired = Atomic(false)
+        let bFired = Atomic(false)
         let idA = registrar.subscribe(
             to: [.init(0)],
-            didSet: { _ in aFired.mutate { $0 = true } }
+            didSet: { _ in aFired.store(true, ordering: .relaxed) }
         )
         let idB = registrar.subscribe(
             to: [.init(0)],
-            didSet: { _ in bFired.mutate { $0 = true } }
+            didSet: { _ in bFired.store(true, ordering: .relaxed) }
         )
         registrar.didSet(.init(0))
-        #expect(aFired.value == true)
-        #expect(bFired.value == true)
+        #expect(aFired.load(ordering: .relaxed) == true)
+        #expect(bFired.load(ordering: .relaxed) == true)
         registrar.unsubscribe(idA)
         registrar.unsubscribe(idB)
     }
@@ -173,18 +159,19 @@ extension `Observer.Registrar Tests`.`Registrars manage property subscriptions`.
     @Test
     func `Mutation bodies run between the notification phases`() {
         let registrar = Observer.Registrar()
-        let order = `Observer.Registrar Tests`.`Registrars manage property subscriptions`.Box<[String]>([])
+        // SAFETY: a synchronous `@Sendable` callback writes it, so no actor can hold it, and no atomic holds this value.
+        let order = Mutex<[String]>([])
         let id = registrar.subscribe(
             to: [.init(0)],
-            willSet: { _ in order.mutate { $0.append("will") } },
-            didSet: { _ in order.mutate { $0.append("did") } }
+            willSet: { _ in order.withLock { $0.append("will") } },
+            didSet: { _ in order.withLock { $0.append("did") } }
         )
         let result = registrar.mutate(of: .init(0)) {
-            order.mutate { $0.append("body") }
+            order.withLock { $0.append("body") }
             return 42
         }
         #expect(result == 42)
-        #expect(order.value == ["will", "body", "did"])
+        #expect(order.withLock({ $0 }) == ["will", "body", "did"])
         registrar.unsubscribe(id)
     }
 
@@ -192,23 +179,24 @@ extension `Observer.Registrar Tests`.`Registrars manage property subscriptions`.
     func `Mutation failures preserve their type and finish notifications`() {
         let registrar = Observer.Registrar()
         enum Failure: Swift::Error, Equatable { case stopped }
-        let order = `Observer.Registrar Tests`.`Registrars manage property subscriptions`.Box<[String]>([])
+        // SAFETY: a synchronous `@Sendable` callback writes it, so no actor can hold it, and no atomic holds this value.
+        let order = Mutex<[String]>([])
         let id = registrar.subscribe(
             to: [.init(0)],
-            willSet: { _ in order.mutate { $0.append("will") } },
-            didSet: { _ in order.mutate { $0.append("did") } }
+            willSet: { _ in order.withLock { $0.append("will") } },
+            didSet: { _ in order.withLock { $0.append("did") } }
         )
 
         do throws(Failure) {
             try registrar.mutate(of: .init(0)) { () throws(Failure) in
-                order.mutate { $0.append("body") }
+                order.withLock { $0.append("body") }
                 throw .stopped
             }
             Issue.record("Expected the mutation failure")
         } catch {
             #expect(error == .stopped)
         }
-        #expect(order.value == ["will", "body", "did"])
+        #expect(order.withLock({ $0 }) == ["will", "body", "did"])
         registrar.unsubscribe(id)
     }
 }
@@ -220,18 +208,18 @@ extension `Observer.Registrar Tests`.`Registrars manage property subscriptions`.
         let r1 = Observer.Registrar()
         let r2 = r1
         #expect(r1.id == r2.id)
-        let fired = `Observer.Registrar Tests`.`Registrars manage property subscriptions`.Box(false)
+        let fired = Atomic(false)
         let id = r1.subscribe(
             to: [.init(0)],
-            didSet: { _ in fired.mutate { $0 = true } }
+            didSet: { _ in fired.store(true, ordering: .relaxed) }
         )
 
         r2.didSet(.init(0))
-        #expect(fired.value == true)
+        #expect(fired.load(ordering: .relaxed) == true)
         r2.unsubscribe(id)
-        fired.mutate { $0 = false }
+        fired.store(false, ordering: .relaxed)
         r1.didSet(.init(0))
-        #expect(!fired.value)
+        #expect(fired.load(ordering: .relaxed) == false)
     }
 }
 
@@ -263,15 +251,15 @@ extension `Observer.Registrar Tests`.`Registrars manage property subscriptions`.
     @Test
     func `Noncopyable subjects can publish observed assignments`() {
         var counter = `Observer.Registrar Tests`.`Registrars manage property subscriptions`.`Noncopyable subjects publish mutations`.Counter()
-        let fired = `Observer.Registrar Tests`.`Registrars manage property subscriptions`.Box(false)
+        let fired = Atomic(false)
         let id = counter._$registrar.subscribe(
             to: [.init(0)],
-            didSet: { _ in fired.mutate { $0 = true } }
+            didSet: { _ in fired.store(true, ordering: .relaxed) }
         )
 
         counter.raw = 42
         #expect(counter.raw == 42)
-        #expect(fired.value == true)
+        #expect(fired.load(ordering: .relaxed) == true)
 
         counter._$registrar.unsubscribe(id)
     }
@@ -279,17 +267,17 @@ extension `Observer.Registrar Tests`.`Registrars manage property subscriptions`.
     @Test
     func `Noncopyable subjects publish changes through mutable accessors`() {
         var counter = `Observer.Registrar Tests`.`Registrars manage property subscriptions`.`Noncopyable subjects publish mutations`.Counter()
-        let fireCount = `Observer.Registrar Tests`.`Registrars manage property subscriptions`.Box(0)
+        let fireCount = Atomic(0)
         let id = counter._$registrar.subscribe(
             to: [.init(0)],
-            didSet: { _ in fireCount.mutate { $0 += 1 } }
+            didSet: { _ in fireCount.add(1, ordering: .relaxed) }
         )
 
         counter.raw += 1
         counter.raw += 1
         counter.raw += 1
         #expect(counter.raw == 3)
-        #expect(fireCount.value == 3)
+        #expect(fireCount.load(ordering: .relaxed) == 3)
 
         counter._$registrar.unsubscribe(id)
     }
@@ -301,7 +289,7 @@ extension `Observer.Registrar Tests`.`Registrars manage property subscriptions`.
     @Test
     func `A subscription stays until the last copy of its registrar goes away, and is then released without being called`() {
         weak var released: Sentinel?
-        let calls = `Observer.Registrar Tests`.`Registrars manage property subscriptions`.Box(0)
+        let calls = Atomic(0)
         do {
             let sentinel = Sentinel()
             released = sentinel
@@ -310,14 +298,14 @@ extension `Observer.Registrar Tests`.`Registrars manage property subscriptions`.
                 let copy = first
                 _ = copy.subscribe(
                     to: [.init(0)],
-                    willSet: { _ in withExtendedLifetime(sentinel) { calls.mutate { $0 += 1 } } },
-                    didSet: { _ in withExtendedLifetime(sentinel) { calls.mutate { $0 += 1 } } }
+                    willSet: { _ in withExtendedLifetime(sentinel) { _ = calls.add(1, ordering: .relaxed) } },
+                    didSet: { _ in withExtendedLifetime(sentinel) { _ = calls.add(1, ordering: .relaxed) } }
                 )
             }
             first.mutate(of: .init(0)) {}
-            #expect(calls.value == 2)
+            #expect(calls.load(ordering: .relaxed) == 2)
         }
         #expect(released == nil)
-        #expect(calls.value == 2)
+        #expect(calls.load(ordering: .relaxed) == 2)
     }
 }
