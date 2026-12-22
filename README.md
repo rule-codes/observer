@@ -4,6 +4,13 @@ Use this package when you hand-write an observable subject, of any kind, includi
 
 Class: atom.
 
+Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence), from €1,000 a year.
+
+## Install
+
+- `.package(url: "https://github.com/rule-codes/observer", branch: "main")`
+- `.product(name: "Observer", package: "observer")`
+
 ## Products
 
 - `Observer` (library)
