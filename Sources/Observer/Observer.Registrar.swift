@@ -3,7 +3,7 @@ public import Tagged
 
 extension Observer {
 
-    @frozen public struct Registrar: Sendable {
+    @frozen public struct Registrar {
         @usableFromInline let _extent: Extent
         @usableFromInline let _lifetime: Lifetime
 

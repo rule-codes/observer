@@ -24,7 +24,7 @@ extension Observer.Registrar.Extent {
     ) -> Observer.Subscription.ID {
         self.state.withLock { state in
             guard let rawValue = state.nextSubscriptionID else {
-                preconditionFailure("Observer subscription identifiers exhausted")
+                preconditionFailure()
             }
             let id = Observer.Subscription.ID(rawValue)
             state.nextSubscriptionID = rawValue == UInt64.max ? nil : rawValue + 1
