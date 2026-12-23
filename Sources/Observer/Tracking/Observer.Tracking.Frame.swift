@@ -1,5 +1,5 @@
 #if SwiftSyntax
-    internal import Synchronization
+    import Lock
 
     extension Observer.Tracking {
 
@@ -9,11 +9,11 @@
 
             // SAFETY: a tracked getter records its access from synchronous code on whatever thread reads it, so
             // an actor cannot take the record; the lock is held only to change the dictionary.
-            private let state: Mutex<Accesses>
+            private let state: Lock<Accesses>
 
             init(enclosing: Frame? = nil) {
                 self.enclosing = enclosing
-                self.state = Mutex([:])
+                self.state = Lock([:])
             }
         }
     }

@@ -44,6 +44,7 @@ Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence),
 - `Observer.Subscription.ID` (typealias)
 - `Observer.Subscription.Token` (struct)
 - `Observer.Tracking` (enum)
+- `Observer.Tracking.Loop` (struct)
 
 ### Observer_Macros
 

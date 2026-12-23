@@ -1,6 +1,5 @@
 #if SwiftSyntax
     import _Concurrency
-    internal import Synchronization
 
     extension Observer {
 
@@ -30,10 +29,7 @@
             onChange: @escaping @Sendable () -> Void
         ) -> R {
             let enclosing = frame
-            let current = Frame(enclosing: enclosing)
-            let result = $frame.withValue(current) { apply() }
-
-            let accesses = current.accesses
+            let (result, accesses) = record(within: enclosing, apply)
             enclosing?.merge(accesses)
             guard !accesses.isEmpty else { return result }
 
@@ -45,18 +41,25 @@
 
     extension Observer.Tracking {
 
+        static func record<R>(within enclosing: Frame?, _ apply: () -> R) -> (result: R, accesses: Frame.Accesses) {
+            let current = Frame(enclosing: enclosing)
+            let result = $frame.withValue(current) { apply() }
+            return (result, current.accesses)
+        }
+    }
+
+    extension Observer.Tracking {
+
         @discardableResult
         static func _installOneShot(
             accesses: Frame.Accesses,
             onChange: @escaping @Sendable () -> Void
-        ) -> Ownership.Latch<@Sendable () -> Void> {
+        ) -> Pending {
 
             let pending = Pending()
 
             let cleanup: @Sendable () -> Void = {
-                for (extent, id) in pending.fire() {
-                    extent.unsubscribe(id)
-                }
+                pending.end()
                 onChange()
             }
 
@@ -80,7 +83,7 @@
                 }
             }
 
-            return latch
+            return pending
         }
     }
 #endif
