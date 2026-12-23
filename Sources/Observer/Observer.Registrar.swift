@@ -33,15 +33,27 @@ extension Observer.Registrar {
     }
 
     public func didSet(_ propertyID: Observer.Property.ID) {
-        let callbacks: [@Sendable (Observer.Property.ID) -> Void] =
+        let (callbacks, isTracked): ([@Sendable (Observer.Property.ID) -> Void], Bool) =
             _extent.state.withLock { state in
-                guard let subscriptionIDs = state.lookups[propertyID] else {
-                    return []
-                }
-                return subscriptionIDs.compactMap { id in
+                var isTracked = false
+                #if SwiftSyntax
+                    if let version = state.versions[propertyID] {
+                        state.versions[propertyID] = version &+ 1
+                        isTracked = true
+                    }
+                #endif
+                let callbacks = (state.lookups[propertyID] ?? []).compactMap { id in
                     state.observers[id]?.didSet
                 }
+                return (callbacks, isTracked)
             }
+        #if SwiftSyntax
+            if isTracked {
+                Observer.Tracking.frame?.wrote(id, propertyID)
+            }
+        #else
+            _ = isTracked
+        #endif
         for callback in callbacks {
             callback(propertyID)
         }

@@ -5,7 +5,7 @@
     @testable import Observer
 
     @Observable
-    struct Counter {
+    final class Counter {
         var x: Int = 0
         var y: Int = 0
     }
@@ -31,8 +31,7 @@
         @Test
         func `access outside Observer.Tracking.run is a no-op`() {
 
-            let counter = Counter()
-            Observer.Tracking.access(counter._$registrar, .init(0))
+            Observer.Tracking.access(Observer.Registrar(), .init(0))
 
         }
 
@@ -46,7 +45,7 @@
 
         @Test
         func `onChange fires when a tracked property mutates`() {
-            var counter = Counter()
+            let counter = Counter()
             let fired = Atomic(false)
 
             let value = Observer.Tracking.run {
@@ -63,7 +62,7 @@
 
         @Test
         func `onChange does NOT fire for untracked property mutation`() {
-            var counter = Counter()
+            let counter = Counter()
             let fired = Atomic(false)
 
             _ = Observer.Tracking.run {
@@ -78,7 +77,7 @@
 
         @Test
         func `onChange fires once even with multiple tracked mutations`() {
-            var counter = Counter()
+            let counter = Counter()
             let fireCount = Atomic(0)
 
             Observer.Tracking.run {
@@ -96,7 +95,7 @@
 
         @Test
         func `repeated reads of same property dedupe to one subscription`() {
-            var counter = Counter()
+            let counter = Counter()
             let fireCount = Atomic(0)
 
             Observer.Tracking.run {
@@ -113,7 +112,7 @@
 
         @Test
         func `body return value is propagated`() {
-            var counter = Counter()
+            let counter = Counter()
             counter.x = 42
 
             let result = Observer.Tracking.run {
@@ -126,7 +125,7 @@
 
         @Test
         func `nested Observer.Tracking.run — inner and enclosing both record`() {
-            var counter = Counter()
+            let counter = Counter()
             let outerFired = Atomic(false)
             let innerFired = Atomic(false)
 
@@ -149,7 +148,7 @@
         @Test
         func `multiple registrars in one body`() {
             let a = Counter()
-            var b = Counter()
+            let b = Counter()
             let fired = Atomic(false)
 
             Observer.Tracking.run {

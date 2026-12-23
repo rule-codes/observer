@@ -5,11 +5,14 @@
 
         final class Frame: Sendable {
 
+            let enclosing: Frame?
+
             // SAFETY: a tracked getter records its access from synchronous code on whatever thread reads it, so
             // an actor cannot take the record; the lock is held only to change the dictionary.
             private let state: Mutex<Accesses>
 
-            init() {
+            init(enclosing: Frame? = nil) {
+                self.enclosing = enclosing
                 self.state = Mutex([:])
             }
         }
@@ -18,7 +21,7 @@
     extension Observer.Tracking.Frame {
 
         typealias Accesses = [ObjectIdentifier: (
-            extent: Observer.Registrar.Extent, properties: Set<Observer.Property.ID>
+            registrar: Observer.Registrar, versions: [Observer.Property.ID: UInt64]
         )]
     }
 
@@ -30,22 +33,25 @@
 
         func record(_ registrar: Observer.Registrar, _ propertyID: Observer.Property.ID) {
             let key = registrar.id
-            let extent = registrar._extent
+            guard state.withLock({ $0[key]?.versions[propertyID] == nil }) else { return }
+            let version = registrar._extent.version(of: propertyID)
+            merge([key: (registrar, [propertyID: version])])
+        }
+
+        func wrote(_ key: ObjectIdentifier, _ propertyID: Observer.Property.ID) {
             state.withLock { accesses in
-                if var existing = accesses[key] {
-                    existing.properties.insert(propertyID)
-                    accesses[key] = existing
-                } else {
-                    accesses[key] = (extent, [propertyID])
+                if let version = accesses[key]?.versions[propertyID] {
+                    accesses[key]?.versions[propertyID] = version &+ 1
                 }
             }
+            enclosing?.wrote(key, propertyID)
         }
 
         func merge(_ other: Accesses) {
             state.withLock { accesses in
                 for (key, value) in other {
                     if var existing = accesses[key] {
-                        existing.properties.formUnion(value.properties)
+                        existing.versions.merge(value.versions) { first, _ in first }
                         accesses[key] = existing
                     } else {
                         accesses[key] = value

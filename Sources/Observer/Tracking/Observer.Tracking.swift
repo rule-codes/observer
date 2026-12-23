@@ -30,7 +30,7 @@
             onChange: @escaping @Sendable () -> Void
         ) -> R {
             let enclosing = frame
-            let current = Frame()
+            let current = Frame(enclosing: enclosing)
             let result = $frame.withValue(current) { apply() }
 
             let accesses = current.accesses
@@ -54,7 +54,7 @@
             let pending = Pending()
 
             let cleanup: @Sendable () -> Void = {
-                for (extent, id) in pending.subscriptions {
+                for (extent, id) in pending.fire() {
                     extent.unsubscribe(id)
                 }
                 onChange()
@@ -63,15 +63,21 @@
             let latch = Ownership.Latch<@Sendable () -> Void>(cleanup)
 
             for (_, value) in accesses {
-                let extent = value.extent
-                let properties = value.properties
+                let extent = value.registrar._extent
                 let id = extent.subscribe(
-                    to: properties,
+                    to: Set(value.versions.keys),
                     didSet: { @Sendable [latch] _ in
                         latch.take()?()
                     }
                 )
-                pending.append(extent, id)
+                guard pending.append(extent, id) else {
+                    extent.unsubscribe(id)
+                    break
+                }
+                if extent.changed(since: value.versions) {
+                    latch.take()?()
+                    break
+                }
             }
 
             return latch

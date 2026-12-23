@@ -9,5 +9,9 @@ extension Observer.Registrar {
         var observers: [Observer.Subscription.ID: Registration] = [:]
 
         var nextSubscriptionID: UInt64? = 0
+
+        #if SwiftSyntax
+            var versions: [Observer.Property.ID: UInt64] = [:]
+        #endif
     }
 }

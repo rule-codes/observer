@@ -15,7 +15,7 @@
 
         @Test
         func `an enclosing tracking is told of a change to what a nested tracking read`() {
-            var counter = Counter()
+            let counter = Counter()
             let outer = Atomic(0)
             let inner = Atomic(0)
             Observer.Tracking.run {
@@ -34,7 +34,7 @@
 
         @Test
         func `a nested tracking is not told of what only the enclosing tracking read`() {
-            var counter = Counter()
+            let counter = Counter()
             let outer = Atomic(0)
             let inner = Atomic(0)
             Observer.Tracking.run {

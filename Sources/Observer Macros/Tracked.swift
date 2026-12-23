@@ -1,4 +1,5 @@
 #if SwiftSyntax
+    import SwiftDiagnostics
     import SwiftSyntax
     import SwiftSyntaxMacros
 
@@ -6,30 +7,66 @@
 
     extension VariableDeclSyntax {
 
-        fileprivate var trackedBinding: (name: TokenSyntax, type: TypeSyntax?, initializer: InitializerClauseSyntax?)? {
+        fileprivate var trackedBinding: PatternBindingSyntax? {
             guard bindings.count == 1, let binding = bindings.first,
-                let identifier = binding.pattern.as(IdentifierPatternSyntax.self),
+                binding.pattern.is(IdentifierPatternSyntax.self),
                 binding.typeAnnotation != nil || binding.initializer != nil
             else { return nil }
-            return (identifier.identifier.trimmed, binding.typeAnnotation?.type.trimmed, binding.initializer?.trimmed)
+            return binding
+        }
+
+        fileprivate var storageName: TokenSyntax? {
+            guard let identifier = trackedBinding?.pattern.as(IdentifierPatternSyntax.self) else { return nil }
+            let name = "_\(identifier.identifier.bare)"
+            let isPlain = name.allSatisfy { $0 == "_" || $0.isLetter || $0.isNumber }
+            return .identifier(isPlain ? name : "`\(name)`")
+        }
+
+        fileprivate func storage(named name: TokenSyntax) -> VariableDeclSyntax? {
+            guard var binding = trackedBinding else { return nil }
+            binding.pattern = PatternSyntax(IdentifierPatternSyntax(identifier: name))
+            if binding.typeAnnotation != nil { binding.initializer = nil }
+
+            var copy = trimmed
+            copy.attributes = attributes.filter { element in
+                guard let attribute = element.as(AttributeSyntax.self) else { return true }
+                return !["_ObservationTracked", "ObservationIgnored", "ObservationNoncopyable"]
+                    .contains { attribute.names($0) }
+            }
+            var kept = modifiers.filter { modifier in
+                switch modifier.name.tokenKind {
+                case .keyword(.open), .keyword(.public), .keyword(.package), .keyword(.internal),
+                    .keyword(.fileprivate), .keyword(.private):
+                    return false
+
+                default:
+                    return true
+                }
+            }.map { $0.trimmed.with(\.trailingTrivia, .space) }
+            kept.append(DeclModifierSyntax(name: .keyword(.private, trailingTrivia: .space)))
+            copy.modifiers = DeclModifierListSyntax(kept)
+            copy.bindingSpecifier = .keyword(.var, trailingTrivia: .space)
+            copy.bindings = PatternBindingListSyntax([binding.trimmed])
+            return copy
         }
     }
 
-    private func extractID(from node: AttributeSyntax) -> UInt32 {
-        guard let arguments = node.arguments?.as(LabeledExprListSyntax.self),
-            let firstArg = arguments.first,
-            let intExpr = firstArg.expression.as(IntegerLiteralExprSyntax.self),
-            let value = UInt32(intExpr.literal.text)
-        else { return 0 }
-        return value
-    }
-
     extension Tracked {
-        static func initializer(of storage: TokenSyntax) -> AccessorDeclSyntax {
+        static func id(from node: AttributeSyntax) -> UInt32? {
+            guard let arguments = node.arguments?.as(LabeledExprListSyntax.self),
+                let first = arguments.first
+            else { return 0 }
+            guard let literal = first.expression.as(IntegerLiteralExprSyntax.self),
+                let value = literal.representedLiteralValue
+            else { return nil }
+            return UInt32(exactly: value)
+        }
+
+        static func initializer(of storage: TokenSyntax, marked unsafe: String) -> AccessorDeclSyntax {
             """
             @storageRestrictions(initializes: \(storage))
             init(initialValue) {
-                \(storage) = initialValue
+                \(raw: unsafe)\(storage) = initialValue
             }
             """
         }
@@ -42,28 +79,51 @@
             in context: some MacroExpansionContext
         ) throws(Never) -> [AccessorDeclSyntax] {
             guard let varDecl = declaration.as(VariableDeclSyntax.self),
-                let (name, _, _) = varDecl.trackedBinding
+                let storage = varDecl.storageName
             else {
                 return []
             }
-            let storage: TokenSyntax = .identifier("_\(name.text)")
-            let id = extractID(from: node)
+            guard let id = id(from: node) else {
+                context.diagnose(
+                    Diagnostic(
+                        node: Syntax(node),
+                        message: Observable.Refusal(
+                            message: "the property number must be an integer literal that fits UInt32"
+                        )
+                    )
+                )
+                return []
+            }
 
-            let initAcc = initializer(of: storage)
+            let isUnsafe = varDecl.modifiers.contains { $0.detail?.detail.text == "unsafe" }
+            let unsafe = isUnsafe ? "unsafe " : ""
+            let initAcc = initializer(of: storage, marked: unsafe)
+
             let readAcc: AccessorDeclSyntax = """
                 _read {
-                    Observer.Tracking.access(_$registrar, .init(\(raw: id)))
-                    yield \(storage)
+                    Observer::Observer.Tracking.access(_$registrar, .init(\(raw: id)))
+                    yield \(raw: unsafe)\(storage)
+                }
+                """
+            let setAcc: AccessorDeclSyntax = """
+                set {
+                    _$registrar.willSet(.init(\(raw: id)))
+                    \(raw: unsafe)\(storage) = newValue
+                    _$registrar.didSet(.init(\(raw: id)))
                 }
                 """
             let modifyAcc: AccessorDeclSyntax = """
                 _modify {
+                    Observer::Observer.Tracking.access(_$registrar, .init(\(raw: id)))
                     _$registrar.willSet(.init(\(raw: id)))
-                    yield &\(storage)
-                    _$registrar.didSet(.init(\(raw: id)))
+                    defer { _$registrar.didSet(.init(\(raw: id))) }
+                    yield \(raw: unsafe)&\(storage)
                 }
                 """
-            return [initAcc, readAcc, modifyAcc]
+            if varDecl.carries("ObservationNoncopyable") {
+                return [initAcc, readAcc, modifyAcc]
+            }
+            return [initAcc, readAcc, setAcc, modifyAcc]
         }
     }
 
@@ -74,16 +134,12 @@
             in context: some MacroExpansionContext
         ) throws(Never) -> [DeclSyntax] {
             guard let varDecl = declaration.as(VariableDeclSyntax.self),
-                let (name, type, initializer) = varDecl.trackedBinding
+                let name = varDecl.storageName,
+                let storage = varDecl.storage(named: name)
             else {
                 return []
             }
-            let storage: TokenSyntax = .identifier("_\(name.text)")
-            if let type {
-                return ["var \(storage): \(type)"]
-            }
-            guard let initializer else { return [] }
-            return ["var \(storage) \(initializer)"]
+            return [DeclSyntax(storage)]
         }
     }
 #endif

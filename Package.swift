@@ -16,7 +16,7 @@ let package = Package(
         .library(name: "Observer", targets: ["Observer"])
     ],
     traits: [
-        .trait(name: "SwiftSyntax", description: "Observer.Tracking, withObservationTracking and the @Observable macro")
+        .trait(name: "SwiftSyntax", description: "Observer.Tracking.run and the @Observable macro")
     ],
     dependencies: [
         .package(url: "https://github.com/swiftlang/swift-syntax.git", "604.0.0"..<"605.0.0"),
@@ -46,6 +46,7 @@ let package = Package(
             dependencies: [
                 .product(name: "SwiftSyntax", package: "swift-syntax", condition: .when(traits: ["SwiftSyntax"])),
                 .product(name: "SwiftSyntaxMacros", package: "swift-syntax", condition: .when(traits: ["SwiftSyntax"])),
+                .product(name: "SwiftDiagnostics", package: "swift-syntax", condition: .when(traits: ["SwiftSyntax"])),
                 .product(name: "SwiftCompilerPlugin", package: "swift-syntax", condition: .when(traits: ["SwiftSyntax"])),
             ],
             path: "Sources/Observer Macros"

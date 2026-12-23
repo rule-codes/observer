@@ -43,6 +43,22 @@ extension Observer.Registrar.Extent {
         }
     }
 
+    #if SwiftSyntax
+        func version(of propertyID: Observer.Property.ID) -> UInt64 {
+            self.state.withLock { state in
+                if let version = state.versions[propertyID] { return version }
+                state.versions[propertyID] = 0
+                return 0
+            }
+        }
+
+        func changed(since versions: [Observer.Property.ID: UInt64]) -> Bool {
+            self.state.withLock { state in
+                versions.contains { state.versions[$0.key] != $0.value }
+            }
+        }
+    #endif
+
     func unsubscribe(_ subscriptionID: Observer.Subscription.ID) {
         let removed = self.state.withLock { state -> Observer.Registrar.Registration? in
             guard let observer = state.observers.removeValue(forKey: subscriptionID) else {
