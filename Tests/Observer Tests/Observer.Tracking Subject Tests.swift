@@ -123,9 +123,9 @@
     enum `Observer.Tracking Subject Tests` {}
 
     extension `Observer.Tracking Subject Tests` {
-        @Suite struct `Every shape of subject is tracked` {}
+        @Suite(.timeLimit(.minutes(1))) struct `Every shape of subject is tracked` {}
 
-        @Suite struct `No change is missed and nothing is kept` {}
+        @Suite(.timeLimit(.minutes(1))) struct `No change is missed and nothing is kept` {}
     }
 
     extension `Observer.Tracking Subject Tests`.`Every shape of subject is tracked` {

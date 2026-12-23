@@ -5,16 +5,6 @@
 
     @frozen public struct Observable {}
 
-    extension Observable {
-        struct Refusal: DiagnosticMessage {
-            let message: String
-
-            var diagnosticID: MessageID { MessageID(domain: "Observer", id: "Observable") }
-
-            var severity: DiagnosticSeverity { .error }
-        }
-    }
-
     extension VariableDeclSyntax {
 
         fileprivate var isObservableStored: Bool {
