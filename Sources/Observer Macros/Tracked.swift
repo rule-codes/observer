@@ -26,6 +26,17 @@
             guard var binding = trackedBinding else { return nil }
             binding.pattern = PatternSyntax(IdentifierPatternSyntax(identifier: name))
             if binding.typeAnnotation != nil { binding.initializer = nil }
+            if let observers = binding.accessorBlock,
+                let written = trackedBinding?.pattern.as(IdentifierPatternSyntax.self)?.identifier.bare,
+                !observers.tokens(viewMode: .sourceAccurate).contains(where: { token in
+                    let before = token.previousToken(viewMode: .sourceAccurate)?.tokenKind
+                    return token.bare == written && (before == .keyword(.let) || before == .keyword(.var))
+                })
+            {
+                binding.accessorBlock = Tracked.Redirection(from: written, to: name)
+                    .rewrite(observers)
+                    .cast(AccessorBlockSyntax.self)
+            }
 
             var copy = trimmed
             copy.attributes = attributes.filter { element in

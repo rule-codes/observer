@@ -25,6 +25,18 @@
             didSet { seen.append(oldValue) }
         }
         var seen: [Int] = []
+        var shadowed = 0 {
+            didSet {
+                let shadowed = "another value"
+                seen.append(shadowed.count)
+            }
+        }
+        var clamped = 0 {
+            didSet { clamped = min(clamped, 10) }
+        }
+        var list: [Int] = [] {
+            didSet { if self.list.count > 2 { self.list.removeFirst() } }
+        }
     }
 
     private protocol Delegate: AnyObject {}
@@ -152,6 +164,20 @@
             #expect(subject.seen == [0])
             #expect(changes({ _ = subject.count }, after: { subject.count += 1 }) == 1)
             #expect(subject.seen == [0, 4])
+        }
+
+        @Test
+        func `an observer that assigns its own property does not run again`() {
+            let subject = Observed()
+            #expect(changes({ _ = subject.clamped }, after: { subject.clamped = 50 }) == 1)
+            #expect(subject.clamped == 10)
+            subject.clamped += 100
+            #expect(subject.clamped == 10)
+            subject.shadowed = 1
+            #expect(subject.seen.last == 13)
+            subject.list = [1, 2, 3]
+            subject.list.append(4)
+            #expect(subject.list == [3, 4])
         }
 
         @Test
