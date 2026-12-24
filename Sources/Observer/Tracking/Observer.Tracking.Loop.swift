@@ -3,7 +3,7 @@
 
     extension Observer.Tracking {
 
-        @frozen public struct Loop: ~Copyable, Sendable {
+        @frozen public struct Loop: ~Copyable {
             @usableFromInline let _core: Core
             @usableFromInline let _task: Task<Void, Never>
 
