@@ -6,7 +6,7 @@
 
     @testable import Observer
 
-    @Observable
+    @Observer::Observable
     private final class Assigned {
         var text: String
         var count = 0
@@ -19,7 +19,7 @@
         }
     }
 
-    @Observable
+    @Observer::Observable
     private final class Observed {
         var count = 0 {
             didSet { seen.append(oldValue) }
@@ -45,7 +45,7 @@
 
     private struct Item {}
 
-    @Observable
+    @Observer::Observable
     private final class Modified {
         weak var delegate: (any Delegate)?
         private var items: [Item] = []
@@ -57,7 +57,7 @@
         func raise() { total += 1 }
     }
 
-    @Observable
+    @Observer::Observable
     private final class Comparable: Equatable, Hashable, Codable {
         var value = 0
 
@@ -66,31 +66,31 @@
         func hash(into hasher: inout Hasher) { hasher.combine(value) }
     }
 
-    @Observable
+    @Observer::Observable
     private class Base {
         var base = 0
     }
 
-    @Observable
+    @Observer::Observable
     private final class Derived: Base {
         var derived = 0
     }
 
     private protocol Tag {}
 
-    @Observable
-    private final class Tagging: Observable & Tag {
+    @Observer::Observable
+    private final class Tagging: Observer::Observable & Tag {
         var value = 0
     }
 
-    @Observable
+    @Observer::Observable
     private final class Declared {
         var value = 0
     }
 
-    extension Declared: Observable {}
+    extension Declared: Observer::Observable {}
 
-    @Observable
+    @Observer::Observable
     private struct Unique<T: ~Copyable>: ~Copyable {
         var count = 0
     }
@@ -99,12 +99,12 @@
         var value = 0
     }
 
-    @Observable
+    @Observer::Observable
     private struct Holder: ~Copyable {
         @ObservationNoncopyable var token: Token = Token()
     }
 
-    @Observable
+    @Observer::Observable
     private final class Conditional {
         #if true
             var first = 0
@@ -113,7 +113,7 @@
         var third = 0
     }
 
-    @Observable
+    @Observer::Observable
     private final class Named {
         static let kind = "kind"
         static var name: String { "name" }
@@ -122,7 +122,7 @@
         var `default`: Int = 0
     }
 
-    @Observable
+    @Observer::Observable
     private final class Numbers {
         var values: [Int] = [1, 2, 3]
         var count = 0
@@ -212,14 +212,14 @@
 
         @Test
         func `a conformance written by hand is not declared twice`() {
-            func accept(_ value: some Observable) {}
+            func accept(_ value: some Observer::Observable) {}
             accept(Tagging())
             accept(Declared())
         }
 
         @Test
         func `a generic parameter may stay noncopyable`() {
-            func accept<T: Observable & ~Copyable>(_ value: borrowing T) {}
+            func accept<T: Observer::Observable & ~Copyable>(_ value: borrowing T) {}
             let subject = Unique<Token>()
             accept(subject)
         }
