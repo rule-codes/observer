@@ -1,5 +1,4 @@
 #if SwiftSyntax
-    import SwiftDiagnostics
     import SwiftSyntax
     import SwiftSyntaxMacros
 
@@ -33,9 +32,7 @@
                     return token.bare == written && (before == .keyword(.let) || before == .keyword(.var))
                 })
             {
-                binding.accessorBlock = Tracked.Redirection(from: written, to: name)
-                    .rewrite(observers)
-                    .cast(AccessorBlockSyntax.self)
+                binding.accessorBlock = Tracked.Redirection(from: written, to: name).visit(observers)
             }
 
             var copy = trimmed
@@ -74,12 +71,14 @@
         }
 
         static func initializer(of storage: TokenSyntax, marked unsafe: String) -> AccessorDeclSyntax {
-            """
-            @storageRestrictions(initializes: \(storage))
-            init(initialValue) {
-                \(raw: unsafe)\(storage) = initialValue
-            }
-            """
+            AccessorDeclSyntax(
+                parsing: """
+                    @storageRestrictions(initializes: \(storage))
+                    init(initialValue) {
+                        \(unsafe)\(storage) = initialValue
+                    }
+                    """
+            )
         }
     }
 
@@ -95,14 +94,8 @@
                 return []
             }
             guard let id = id(from: node) else {
-                context.diagnose(
-                    Diagnostic(
-                        node: Syntax(node),
-                        message: Observable.Refusal(
-                            message: "the property number must be an integer literal that fits UInt32"
-                        )
-                    )
-                )
+                Observable.Refusal(message: "the property number must be an integer literal that fits UInt32")
+                    .report(at: node, in: context)
                 return []
             }
 
@@ -110,27 +103,33 @@
             let unsafe = isUnsafe ? "unsafe " : ""
             let initAcc = initializer(of: storage, marked: unsafe)
 
-            let readAcc: AccessorDeclSyntax = """
-                _read {
-                    Observer::Observer.Tracking.access(_$registrar, .init(\(raw: id)))
-                    yield \(raw: unsafe)\(storage)
-                }
-                """
-            let setAcc: AccessorDeclSyntax = """
-                set {
-                    _$registrar.willSet(.init(\(raw: id)))
-                    \(raw: unsafe)\(storage) = newValue
-                    _$registrar.didSet(.init(\(raw: id)))
-                }
-                """
-            let modifyAcc: AccessorDeclSyntax = """
-                _modify {
-                    Observer::Observer.Tracking.access(_$registrar, .init(\(raw: id)))
-                    _$registrar.willSet(.init(\(raw: id)))
-                    defer { _$registrar.didSet(.init(\(raw: id))) }
-                    yield \(raw: unsafe)&\(storage)
-                }
-                """
+            let readAcc = AccessorDeclSyntax(
+                parsing: """
+                    _read {
+                        Observer::Observer.Tracking.access(_$registrar, .init(\(id)))
+                        yield \(unsafe)\(storage)
+                    }
+                    """
+            )
+            let setAcc = AccessorDeclSyntax(
+                parsing: """
+                    set {
+                        _$registrar.willSet(.init(\(id)))
+                        \(unsafe)\(storage) = newValue
+                        _$registrar.didSet(.init(\(id)))
+                    }
+                    """
+            )
+            let modifyAcc = AccessorDeclSyntax(
+                parsing: """
+                    _modify {
+                        Observer::Observer.Tracking.access(_$registrar, .init(\(id)))
+                        _$registrar.willSet(.init(\(id)))
+                        defer { _$registrar.didSet(.init(\(id))) }
+                        yield \(unsafe)&\(storage)
+                    }
+                    """
+            )
             if varDecl.carries("ObservationNoncopyable") {
                 return [initAcc, readAcc, modifyAcc]
             }

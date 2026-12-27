@@ -12,18 +12,22 @@
                 super.init()
             }
 
-            override func visit(_ node: DeclReferenceExprSyntax) -> ExprSyntax {
-                guard node.baseName.bare == name else { return ExprSyntax(node) }
+            private func redirected(_ node: DeclReferenceExprSyntax) -> DeclReferenceExprSyntax {
+                guard node.baseName.bare == name else { return node }
                 var copy = node
                 copy.baseName = storage.with(\.leadingTrivia, node.baseName.leadingTrivia)
                     .with(\.trailingTrivia, node.baseName.trailingTrivia)
-                return ExprSyntax(copy)
+                return copy
+            }
+
+            override func visit(_ node: DeclReferenceExprSyntax) -> ExprSyntax {
+                ExprSyntax(redirected(node))
             }
 
             override func visit(_ node: MemberAccessExprSyntax) -> ExprSyntax {
                 var copy = node
                 if node.base?.as(DeclReferenceExprSyntax.self)?.baseName.tokenKind == .keyword(.self) {
-                    copy.declName = visit(node.declName).cast(DeclReferenceExprSyntax.self)
+                    copy.declName = redirected(node.declName)
                 } else if let base = node.base {
                     copy.base = visit(base)
                 }

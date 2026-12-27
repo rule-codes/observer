@@ -54,6 +54,15 @@
             func drop() {
                 loop = nil
             }
+
+            var task: Task<Void, Never>? {
+                loop?._task
+            }
+        }
+
+        @MainActor
+        final class Holder {
+            var loop: Observer.Tracking.Loop?
         }
 
         final class Sentinel: Sendable {
@@ -130,6 +139,39 @@
             await reader.cancel()
             await reader.step { [report] _ in report.finish() }
             #expect(await runs.next() == nil)
+        }
+
+        @Test
+        func `cancel ends the task that waits for the next change, while its token stays`() async throws {
+            await reader.keep { [subject] in _ = subject[0] }
+            let task = try #require(await reader.task)
+            await reader.cancel()
+            await task.value
+            #expect(await reader.task != nil)
+        }
+
+        @Test
+        func `a closure that reads nothing runs once and leaves no subscription`() async {
+            let runs = Atomic(0)
+            await reader.keep { runs.add(1, ordering: .relaxed) }
+            #expect(runs.load(ordering: .relaxed) == 1)
+            #expect(subject.subscriptions == 0)
+        }
+
+        @Test @MainActor
+        func `a closure that cancels its own loop leaves no subscription for what it reads after that`() async {
+            var runs = seen.makeAsyncIterator()
+            let holder = Holder()
+            holder.loop = Observer.Tracking.Loop { [subject, report] in
+                holder.loop?.cancel()
+                report.yield(subject[0])
+            }
+            #expect(await runs.next() == 0)
+            #expect(subject.subscriptions == 1)
+            subject.add()
+            #expect(await runs.next() == 1)
+            #expect(subject.subscriptions == 0)
+            holder.loop = nil
         }
 
         @Test

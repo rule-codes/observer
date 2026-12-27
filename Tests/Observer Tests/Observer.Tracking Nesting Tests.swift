@@ -51,5 +51,24 @@
             #expect(inner.load(ordering: .relaxed) == 0)
             #expect(outer.load(ordering: .relaxed) == 1)
         }
+
+        @Test(.timeLimit(.minutes(1)))
+        func `a tracking in the body of a task group can start a child, and hears of what it read itself`() async {
+            let registrar = Observer.Registrar()
+            let fired = Atomic(0)
+            let sum = await withTaskGroup(of: Int.self) { group in
+                Observer.Tracking.run {
+                    Observer.Tracking.access(registrar, .init(0))
+                    group.addTask { 1 }
+                } onChange: {
+                    fired.add(1, ordering: .relaxed)
+                }
+                group.addTask { 2 }
+                return await group.reduce(0, +)
+            }
+            #expect(sum == 3)
+            registrar.mutate(of: .init(0)) {}
+            #expect(fired.load(ordering: .relaxed) == 1)
+        }
     }
 #endif

@@ -67,7 +67,7 @@ extension `Subscription Identity Tests` {
                     calls.withLock { $0.append(property.underlying) }
                 }
             )
-            registrar._extent.state.withLock { $0.nextSubscriptionID = UInt64.max - 1 }
+            registrar._extent.state.withLock { $0.nextSubscriptionID = UInt64.max - 2 }
 
             let penultimate = registrar.subscribe(to: [.init(1)])
             let last = registrar.subscribe(
@@ -78,8 +78,8 @@ extension `Subscription Identity Tests` {
             )
 
             #expect(first.underlying == 0)
-            #expect(penultimate.underlying == UInt64.max - 1)
-            #expect(last.underlying == UInt64.max)
+            #expect(penultimate.underlying == UInt64.max - 2)
+            #expect(last.underlying == UInt64.max - 1)
             registrar.didSet(.init(0))
             registrar.didSet(.init(2))
             #expect(calls.withLock({ $0 }) == [0, 2])
@@ -94,9 +94,9 @@ extension `Subscription Identity Tests` {
                 let registrar = Observer.Registrar()
                 let first = registrar.subscribe(to: [.init(0)])
                 registrar.unsubscribe(first)
-                registrar._extent.state.withLock { $0.nextSubscriptionID = UInt64.max }
+                registrar._extent.state.withLock { $0.nextSubscriptionID = UInt64.max - 1 }
                 let last = registrar.subscribe(to: [.init(1)])
-                precondition(last.underlying == UInt64.max)
+                precondition(last.underlying == UInt64.max - 1)
                 registrar.unsubscribe(last)
                 _ = registrar.subscribe(to: [.init(2)])
             }

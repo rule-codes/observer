@@ -11,13 +11,12 @@ extension Observer.Registrar {
         }
 
         deinit {
-            let removed = extent.state.withLock { state -> [Observer.Subscription.ID: Registration] in
+            _ = extent.state.withLock { state -> [Observer.Subscription.ID: Registration] in
                 let observers = state.observers
                 state.observers = [:]
                 state.lookups = [:]
                 return observers
             }
-            withExtendedLifetime(removed) {}
         }
     }
 }

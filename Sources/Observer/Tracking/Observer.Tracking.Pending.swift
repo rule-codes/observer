@@ -32,12 +32,12 @@
             }
         }
 
-        func append(_ extent: Observer.Registrar.Extent, _ id: Observer.Subscription.ID) -> Bool {
-            state.withLock { state in
-                guard !state.isFired else { return false }
-                state.subscriptions.append((extent, id))
-                return true
+        func append(_ extent: Observer.Registrar.Extent, _ id: Observer.Subscription.ID) {
+            let isFired = state.withLock { state in
+                if !state.isFired { state.subscriptions.append((extent, id)) }
+                return state.isFired
             }
+            if isFired { extent.unsubscribe(id) }
         }
     }
 #endif

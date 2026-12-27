@@ -23,11 +23,8 @@ extension Observer.Registrar.Extent {
         didSet: (@Sendable (Observer.Property.ID) -> Void)? = nil
     ) -> Observer.Subscription.ID {
         self.state.withLock { state in
-            guard let rawValue = state.nextSubscriptionID else {
-                preconditionFailure()
-            }
-            let id = Observer.Subscription.ID(rawValue)
-            state.nextSubscriptionID = rawValue == UInt64.max ? nil : rawValue + 1
+            let id = Observer.Subscription.ID(state.nextSubscriptionID)
+            state.nextSubscriptionID += 1
 
             state.observers[id] = Observer.Registrar.Registration(
                 properties: properties,
@@ -60,7 +57,7 @@ extension Observer.Registrar.Extent {
     #endif
 
     func unsubscribe(_ subscriptionID: Observer.Subscription.ID) {
-        let removed = self.state.withLock { state -> Observer.Registrar.Registration? in
+        _ = self.state.withLock { state -> Observer.Registrar.Registration? in
             guard let observer = state.observers.removeValue(forKey: subscriptionID) else {
                 return nil
             }
@@ -72,6 +69,5 @@ extension Observer.Registrar.Extent {
             }
             return observer
         }
-        withExtendedLifetime(removed) {}
     }
 }

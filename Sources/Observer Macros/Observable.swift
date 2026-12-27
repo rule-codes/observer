@@ -1,5 +1,4 @@
 #if SwiftSyntax
-    import SwiftDiagnostics
     import SwiftSyntax
     import SwiftSyntaxMacros
 
@@ -133,15 +132,9 @@
             _ = protocols
 
             if declaration.isCopyableStruct {
-                context.diagnose(
-                    Diagnostic(
-                        node: Syntax(node),
-                        message: Refusal(
-                            message:
-                                "@Observable needs a class or a '~Copyable' struct: copies of a struct would share one registrar"
-                        )
-                    )
-                )
+                Refusal(
+                    message: "@Observable needs a class or a '~Copyable' struct: copies of a struct would share one registrar"
+                ).report(at: node, in: context)
                 return []
             }
             for member in declaration.memberBlock.members {
@@ -153,7 +146,10 @@
             }
             let specifier = declaration.isDecodable ? "var" : "let"
             return [
-                "private \(raw: specifier) _$registrar: Observer::Observer.Registrar = Observer::Observer.Registrar()"
+                DeclSyntax(
+                    parsing:
+                        "private \(specifier) _$registrar: Observer::Observer.Registrar = Observer::Observer.Registrar()"
+                )
             ]
         }
     }
@@ -167,19 +163,28 @@
             in context: some MacroExpansionContext
         ) throws(Never) -> [ExtensionDeclSyntax] {
             guard !protocols.isEmpty, !declaration.isCopyableStruct else { return [] }
-            var suppressions: [String] = []
+            var suppressions: [ConformanceRequirementSyntax] = []
             for enclosing in context.lexicalContext.reversed() {
                 suppressions.append(contentsOf: suppressedRequirements(of: enclosing))
             }
             suppressions.append(contentsOf: suppressedRequirements(of: Syntax(declaration)))
-            let clause = suppressions.isEmpty ? "" : " where \(suppressions.joined(separator: ", "))"
-            let extensionDecl: DeclSyntax = """
-                extension \(type.trimmed): Observer::Observer.`Protocol`\(raw: clause) {}
-                """
-            return [extensionDecl.cast(ExtensionDeclSyntax.self)]
+            let clause = GenericWhereClauseSyntax {
+                for suppression in suppressions {
+                    GenericRequirementSyntax(requirement: .conformanceRequirement(suppression))
+                }
+            }
+            return [
+                ExtensionDeclSyntax(
+                    extendedType: type.trimmed,
+                    inheritanceClause: InheritanceClauseSyntax {
+                        InheritedTypeSyntax(type: TypeSyntax(parsing: "Observer::Observer.`Protocol`"))
+                    },
+                    genericWhereClause: suppressions.isEmpty ? nil : clause
+                ) {}
+            ]
         }
 
-        private static func suppressedRequirements(of declaration: Syntax) -> [String] {
+        private static func suppressedRequirements(of declaration: Syntax) -> [ConformanceRequirementSyntax] {
             let parameters: GenericParameterClauseSyntax?
             let requirements: GenericWhereClauseSyntax?
             if let structure = declaration.as(StructDeclSyntax.self) {
@@ -194,19 +199,20 @@
             } else {
                 return []
             }
-            var result: [String] = []
+            var result: [ConformanceRequirementSyntax] = []
             for parameter in parameters?.parameters ?? [] {
                 for type in parameter.inheritedType?.composed ?? [] where type.suppressed != nil {
-                    result.append("\(parameter.name.text): \(type.trimmedDescription)")
+                    let name = IdentifierTypeSyntax(name: parameter.name.trimmed)
+                    result.append(ConformanceRequirementSyntax(leftType: name, rightType: type.trimmed))
                 }
             }
             for requirement in requirements?.requirements ?? [] {
                 guard let conformance = requirement.requirement.as(ConformanceRequirementSyntax.self) else {
                     continue
                 }
-                let left = conformance.leftType.trimmedDescription
-                for type in TypeSyntax(conformance.rightType)?.composed ?? [] where type.suppressed != nil {
-                    result.append("\(left): \(type.trimmedDescription)")
+                let left = conformance.leftType.trimmed
+                for type in conformance.rightType.composed where type.suppressed != nil {
+                    result.append(ConformanceRequirementSyntax(leftType: left, rightType: type.trimmed))
                 }
             }
             return result
@@ -214,8 +220,8 @@
     }
 
     extension Observable {
-        static func tracked(_ index: UInt32) -> AttributeSyntax {
-            "@_ObservationTracked(\(raw: index))"
+        static func tracked(_ index: Int) -> AttributeSyntax {
+            AttributeSyntax(parsing: "@_ObservationTracked(\(index))")
         }
     }
 
@@ -230,12 +236,12 @@
                 let varDecl = member.as(VariableDeclSyntax.self),
                 varDecl.isObservableStored,
                 let varName = varDecl.bindingNames.first,
-                !varDecl.carries("_ObservationTracked")
+                !varDecl.carries("_ObservationTracked"),
+                let index = declaration.memberBlock.members.observableNames.firstIndex(of: varName)
             else {
                 return []
             }
-            let names = declaration.memberBlock.members.observableNames
-            return [tracked(UInt32(names.firstIndex(of: varName) ?? names.count))]
+            return [tracked(index)]
         }
     }
 #endif

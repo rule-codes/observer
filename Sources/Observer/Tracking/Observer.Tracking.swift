@@ -73,10 +73,7 @@
                         latch.take()?()
                     }
                 )
-                guard pending.append(extent, id) else {
-                    extent.unsubscribe(id)
-                    break
-                }
+                pending.append(extent, id)
                 if extent.changed(since: value.versions) {
                     latch.take()?()
                     break

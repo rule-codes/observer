@@ -310,20 +310,18 @@
 
         @Test
         func `a write from elsewhere between the read and the subscription is reported`() async {
-            let subject = Declared()
+            let registrar = Observer.Registrar()
             let fired = Atomic(0)
             let read = DispatchSemaphore(value: 0)
             let written = DispatchSemaphore(value: 0)
-            // SAFETY: the two semaphores order every access of the two threads to the subject.
-            nonisolated(unsafe) let shared = subject
             let writer = Thread {
                 read.wait()
-                unsafe shared.value = 1
+                registrar.mutate(of: .init(0)) {}
                 written.signal()
             }
             writer.start()
             Observer.Tracking.run {
-                _ = subject.value
+                Observer.Tracking.access(registrar, .init(0))
                 read.signal()
                 written.wait()
             } onChange: {
@@ -351,10 +349,12 @@
         func `a subscription offered after the shot is not kept`() {
             let pending = Observer.Tracking.Pending()
             let registrar = Observer.Registrar()
-            #expect(pending.append(registrar._extent, .init(0)))
+            pending.append(registrar._extent, registrar.subscribe(to: [.init(0)]))
             #expect(pending.fire().count == 1)
-            #expect(!pending.append(registrar._extent, .init(1)))
+            let late = registrar.subscribe(to: [.init(1)])
+            pending.append(registrar._extent, late)
             #expect(pending.fire().isEmpty)
+            #expect(registrar._extent.state.withLock { $0.observers[late] == nil && $0.observers.count == 1 })
         }
     }
 #endif
