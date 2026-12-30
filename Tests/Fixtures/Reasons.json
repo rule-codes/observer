@@ -8,14 +8,14 @@
   },
   {
     "place": "Sources/Observer Macros/Observable.Refusal.swift report unseen",
-    "digest": "7a373823def8bbff-cda819606a98067f",
+    "digest": "7a373823def8bbff-3080d879833dcd63",
     "claim": "safe",
     "reason": "context.diagnose(_:) records any diagnostic for the compiler; report(at:in:) hands it one Diagnostic with this Refusal as its message, whose severity is the constant .error, and no fix-it.",
     "writer": 9888
   },
   {
     "place": "Sources/Observer Macros/Observable.Refusal.swift report unseen",
-    "digest": "923dc4d26f451de9-cda819606a98067f",
+    "digest": "923dc4d26f451de9-3080d879833dcd63",
     "claim": "safe",
     "reason": "Diagnostic(node:message:) stores what it is given and takes every node and message; report(at:in:) hands it the attribute the macro was written with and this Refusal, and leaves the position, highlights, notes and fix-its at their defaults.",
     "writer": 9888
@@ -39,13 +39,6 @@
     "digest": "3c1aa795df586b52-7f7f76be13889700",
     "claim": "safe",
     "reason": ".bufferingNewest(_:) is a case of an enum that stores its number; it is handed the literal 1.",
-    "writer": 9888
-  },
-  {
-    "place": "Sources/Observer/Tracking/Observer.Tracking.swift record unseen",
-    "digest": "cf2053ae2d3b2c72-b31c03d21a2bfe98",
-    "claim": "safe",
-    "reason": "TaskLocal.withValue(_:operation:) takes every value and calls the operation at once; it is handed `current`, the Frame made in the line above, and a synchronous closure that calls `apply`, so the binding ends before record returns.",
     "writer": 9888
   }
 ]
