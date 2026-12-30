@@ -1,44 +1,9 @@
 [
   {
-    "place": "Sources/Observer Macros/Observable.Refusal.swift diagnosticID unseen",
-    "digest": "7ff82216483ca2bb-e7f41c0d2ec6527a",
-    "claim": "safe",
-    "reason": "MessageID(domain:id:) stores its two strings and takes every pair; this getter hands it the two literals \"Observer\" and \"Observable\".",
-    "writer": 9888
-  },
-  {
-    "place": "Sources/Observer Macros/Observable.Refusal.swift report unseen",
-    "digest": "7a373823def8bbff-3080d879833dcd63",
-    "claim": "safe",
-    "reason": "context.diagnose(_:) records any diagnostic for the compiler; report(at:in:) hands it one Diagnostic with this Refusal as its message, whose severity is the constant .error, and no fix-it.",
-    "writer": 9888
-  },
-  {
-    "place": "Sources/Observer Macros/Observable.Refusal.swift report unseen",
-    "digest": "923dc4d26f451de9-3080d879833dcd63",
-    "claim": "safe",
-    "reason": "Diagnostic(node:message:) stores what it is given and takes every node and message; report(at:in:) hands it the attribute the macro was written with and this Refusal, and leaves the position, highlights, notes and fix-its at their defaults.",
-    "writer": 9888
-  },
-  {
     "place": "Sources/Observer/Tracking/Observer.Tracking.Loop.Core.swift Observer.Tracking.Loop.Core nonisolated(unsafe)",
     "digest": "e53b356fb0909325",
     "claim": "confined",
     "reason": "Only the actor that handed the closure over calls it: `run(isolation:within:)` is isolated to its actor parameter and is the only reader of `apply`, `init` is isolated to the same actor and keeps it in `isolation`, and `follow` passes that one. It is a let. Handing it over with `sending` to a lock is refused: the closure belongs to the region of the caller's actor. An actor that owns it would run it elsewhere than on the caller's actor. A task that owns it compiles only when it holds the actor strongly, and then an actor that keeps its own loop is never released. A @Sendable closure cannot capture it.",
-    "writer": 9888
-  },
-  {
-    "place": "Sources/Observer/Tracking/Observer.Tracking.Loop.swift init unseen",
-    "digest": "f1424198d6734c8f-7f7f76be13889700",
-    "claim": "safe",
-    "reason": "AsyncStream.makeStream(of:bufferingPolicy:) takes every element type and policy; it is handed Void and the constant .bufferingNewest(1).",
-    "writer": 9888
-  },
-  {
-    "place": "Sources/Observer/Tracking/Observer.Tracking.Loop.swift init unseen",
-    "digest": "3c1aa795df586b52-7f7f76be13889700",
-    "claim": "safe",
-    "reason": ".bufferingNewest(_:) is a case of an enum that stores its number; it is handed the literal 1.",
     "writer": 9888
   }
 ]
