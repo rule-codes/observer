@@ -1,3 +1,4 @@
+import Standard_Library_Extensions_Test_Support
 import Tagged
 import Testing
 
@@ -39,7 +40,7 @@ extension `Observer Tests`.`Observer markers accept subjects and identifiers pre
         #expect(u.raw == 0)
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang)
     func `Both marker spellings accept the same subjects`() {
 
         struct Foo: Observer.`Protocol` {

@@ -29,6 +29,7 @@ let package = Package(
             branch: "main"
         ),
         .package(url: "https://github.com/rule-codes/lock", branch: "main"),
+        .package(url: "https://github.com/rule-codes/standard-library-extensions", branch: "main"),
     ],
     targets: [
         .target(
@@ -57,6 +58,7 @@ let package = Package(
                 .target(name: "Observer"),
                 .product(name: "Lock", package: "lock"),
                 .product(name: "Tagged", package: "tagged"),
+                .product(name: "Standard Library Extensions Test Support", package: "standard-library-extensions"),
             ],
             path: "Tests/Observer Tests"
         ),

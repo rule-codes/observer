@@ -1,10 +1,12 @@
+import Standard_Library_Extensions_Test_Support
 import Synchronization
 import Testing
 
 @testable import Observer
 
 extension `Observer.Registrar Tests` {
-    @Suite struct `Registrar callbacks permit reentrancy` {
+    @Suite(.bug("https://github.com/rule-codes/Issues/issues/444"))
+    struct `Registrar callbacks permit reentrancy` {
         final class Capture: Sendable {
             let registrar: Observer.Registrar
             let onRelease: @Sendable () -> Void
@@ -34,7 +36,7 @@ extension `Observer.Registrar Tests` {
             )
         }
 
-        @Test(.timeLimit(.minutes(1))) func `Unsubscribing releases callback captures after unlocking`() async {
+        @Test(.hang) func `Unsubscribing releases callback captures after unlocking`() async {
             await #expect(processExitsWith: .success) {
                 let watchdog = Task.detached {
                     try await Task.sleep(for: .seconds(5))
@@ -52,7 +54,7 @@ extension `Observer.Registrar Tests` {
             }
         }
 
-        @Test(.timeLimit(.minutes(1))) func `Unsubscribing during dispatch preserves the captured callback snapshot`() async {
+        @Test(.hang) func `Unsubscribing during dispatch preserves the captured callback snapshot`() async {
             await #expect(processExitsWith: .success) {
                 let watchdog = Task.detached {
                     try await Task.sleep(for: .seconds(5))
@@ -83,7 +85,7 @@ extension `Observer.Registrar Tests` {
             }
         }
 
-        @Test(.timeLimit(.minutes(1))) func `Subscriptions added during dispatch begin with the next snapshot`() async {
+        @Test(.hang) func `Subscriptions added during dispatch begin with the next snapshot`() async {
             await #expect(processExitsWith: .success) {
                 let watchdog = Task.detached {
                     try await Task.sleep(for: .seconds(5))
@@ -119,7 +121,7 @@ extension `Observer.Registrar Tests` {
             }
         }
 
-        @Test(.timeLimit(.minutes(1))) func `Notification phases capture subscriptions independently`() async {
+        @Test(.hang) func `Notification phases capture subscriptions independently`() async {
             await #expect(processExitsWith: .success) {
                 let watchdog = Task.detached {
                     try await Task.sleep(for: .seconds(5))
@@ -162,7 +164,7 @@ extension `Observer.Registrar Tests` {
 
         struct Result: ~Copyable { let value: Int }
 
-        @Test(.timeLimit(.minutes(1))) func `Mutation bodies can reenter the registrar and return noncopyable results`() async {
+        @Test(.hang) func `Mutation bodies can reenter the registrar and return noncopyable results`() async {
             await #expect(processExitsWith: .success) {
                 let watchdog = Task.detached {
                     try await Task.sleep(for: .seconds(5))

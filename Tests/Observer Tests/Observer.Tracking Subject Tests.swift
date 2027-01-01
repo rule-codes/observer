@@ -2,6 +2,7 @@
     import Dispatch
     import Foundation
     import Synchronization
+    import Standard_Library_Extensions_Test_Support
     import Testing
 
     @testable import Observer
@@ -135,9 +136,9 @@
     enum `Observer.Tracking Subject Tests` {}
 
     extension `Observer.Tracking Subject Tests` {
-        @Suite(.timeLimit(.minutes(1))) struct `Every shape of subject is tracked` {}
+        @Suite(.hang) struct `Every shape of subject is tracked` {}
 
-        @Suite(.timeLimit(.minutes(1))) struct `No change is missed and nothing is kept` {}
+        @Suite(.hang) struct `No change is missed and nothing is kept` {}
     }
 
     extension `Observer.Tracking Subject Tests`.`Every shape of subject is tracked` {

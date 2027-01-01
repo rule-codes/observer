@@ -1,5 +1,6 @@
 #if SwiftSyntax
     import Synchronization
+    import Standard_Library_Extensions_Test_Support
     import Testing
 
     @testable import Observer
@@ -52,7 +53,7 @@
             #expect(outer.load(ordering: .relaxed) == 1)
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `a tracking in the body of a task group can start a child, and hears of what it read itself`() async {
             let registrar = Observer.Registrar()
             let fired = Atomic(0)
