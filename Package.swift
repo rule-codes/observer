@@ -13,7 +13,8 @@ let package = Package(
         .visionOS(.v27),
     ],
     products: [
-        .library(name: "Observer", targets: ["Observer"])
+        .library(name: "Observer", targets: ["Observer"]),
+        .library(name: "Observer Test Support", targets: ["Observer Test Support"]),
     ],
     traits: [
         .trait(name: "SwiftSyntax", description: "Observer.Tracking.run and the @Observable macro")
@@ -52,10 +53,18 @@ let package = Package(
             ],
             path: "Sources/Observer Macros"
         ),
+        .target(
+            name: "Observer Test Support",
+            dependencies: [
+                .target(name: "Observer")
+            ],
+            path: "Tests/Support"
+        ),
         .testTarget(
             name: "Observer Tests",
             dependencies: [
                 .target(name: "Observer"),
+                .target(name: "Observer Test Support"),
                 .product(name: "Lock", package: "lock"),
                 .product(name: "Tagged", package: "tagged"),
                 .product(name: "Standard Library Extensions Test Support", package: "standard-library-extensions"),
